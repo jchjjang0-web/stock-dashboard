@@ -1,0 +1,1162 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎯 종가베팅 체크리스트</title>
+<link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Pretendard',-apple-system,'Segoe UI',sans-serif;background:#f6f5f2;color:#1c1c1e;min-height:100vh;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+body,.price,.rate,.tv,.tc-tv,.tc-sr,.tc-str,.tc-stat-value{font-variant-numeric:tabular-nums}
+/* 헤더 */
+.header{background:#ffffff;border-bottom:1px solid #e9e7e1;position:sticky;top:0;z-index:100}
+.header-inner{max-width:1200px;margin:0 auto;padding:14px 22px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;row-gap:10px}
+.header h1{font-size:17px;font-weight:700;color:#1c1c1e;letter-spacing:-.01em;white-space:nowrap}
+.header-right{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{padding:8px 14px;border-radius:8px;border:none;font-size:13px;cursor:pointer;font-weight:600;transition:all .15s;white-space:nowrap;flex-shrink:0}
+.btn-primary{background:#1c1c1e;color:#fff}
+.btn-primary:hover{background:#000}
+.btn-secondary{background:#f1efe9;color:#5c5c60}
+.btn-secondary:hover{background:#e9e7e1}
+.btn-small{padding:5px 10px;font-size:12px}
+.btn-toggle{background:#fbe9cf;color:#8a5a12}
+.btn-toggle:hover{background:#f6dcae}
+.st{font-size:11px;padding:4px 10px;border-radius:8px;font-weight:600;white-space:nowrap;flex-shrink:0}
+.st.off{background:#f1efe9;color:#a3a198}
+.st.on{background:#e2f2e6;color:#1f7a41}
+.st.ld{background:#fbe9cf;color:#8a5a12}
+/* 상태 바 */
+.status-bar{background:#ffffff;border-bottom:1px solid #e9e7e1}
+.status-bar-inner{max-width:1200px;margin:0 auto;padding:10px 22px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.prog-area{display:none;flex:1;min-width:200px}
+.prog-bar{height:4px;background:#e9e7e1;border-radius:2px;overflow:hidden}
+.prog-fill{height:100%;background:#c8952e;width:0%;transition:width .3s}
+.prog-text{font-size:11px;color:#8a8a8f;margin-top:4px}
+/* 컨테이너 */
+.container{max-width:1200px;margin:0 auto;padding:20px 22px}
+/* 검색 + 필터 바 */
+.search-bar{position:relative;margin-bottom:14px}
+.search-bar input{width:100%;padding:13px 16px 13px 42px;border-radius:12px;border:1px solid #e9e7e1;background:#ffffff;color:#1c1c1e;font-size:14px;outline:none;transition:border-color .15s}
+.search-bar input:focus{border-color:#c8952e}
+.search-icon{position:absolute;left:15px;top:50%;transform:translateY(-50%);color:#a3a198}
+.filter-bar{display:flex;align-items:center;gap:10px;margin-bottom:18px;flex-wrap:wrap}
+.filter-info{font-size:12px;color:#a3a198}
+.sort-tabs{display:flex;gap:4px;background:#f1efe9;padding:4px;border-radius:11px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.sort-tabs::-webkit-scrollbar{display:none}
+.sort-tab{padding:8px 16px;border-radius:8px;border:none;background:transparent;color:#6b6b6f;font-size:13px;font-weight:600;cursor:pointer;transition:all .15s;flex-shrink:0}
+.sort-tab:hover{color:#1c1c1e}
+.sort-tab.active{background:#ffffff;color:#1c1c1e;box-shadow:0 1px 3px rgba(28,28,30,.12)}
+/* 빈 상태 */
+.empty{text-align:center;padding:60px 20px;color:#a3a198}
+.empty-icon{font-size:52px;margin-bottom:16px;opacity:.7}
+.empty-text{font-size:15px;line-height:1.8}
+.empty .btn{margin-top:16px}
+/* 메인 화면: 테마 카드 그리드 */
+.theme-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
+.tc{background:#ffffff;border-radius:14px;padding:18px;cursor:pointer;border:1px solid #b5b1a4;transition:all .18s;box-shadow:0 1px 2px rgba(28,28,30,.03)}
+.tc:hover{border-color:#9d998c;transform:translateY(-2px);box-shadow:0 10px 24px rgba(28,28,30,.07)}
+.tc-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.tc-name{font-size:16px;font-weight:700;color:#1c1c1e;letter-spacing:-.01em}
+.tc-str{font-size:14px;font-weight:700}
+.tc-str.up{color:#c73e3a}
+.tc-str.down{color:#3159a8}
+.tc-str.flat{color:#a3a198}
+.tc-list{display:flex;flex-direction:column;gap:7px}
+.tc-row{display:flex;align-items:center;gap:8px}
+.tc-rk{width:20px;height:20px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;flex-shrink:0}
+.rk1{background:#c8952e}
+.rk2{background:#c7c4bb}
+.rk3{background:#c7c4bb}
+.rk4{background:#e3e1d9;color:#8a8a8f}
+.rk5{background:#e3e1d9;color:#8a8a8f}
+.tc-sn{font-size:13px;color:#3a3a3d;flex:1}
+.tc-sr{font-size:13px;font-weight:700}
+.tc-sr.up{color:#c73e3a}
+.tc-sr.down{color:#3159a8}
+.tc-sr.flat{color:#a3a198}
+.tc-tv{font-size:11px;color:#a3a198;min-width:44px;text-align:right}
+.tc-crown{margin-top:10px;padding-top:10px;border-top:1px solid #f1efe9;font-size:12px;color:#8a8a8f}
+.tc-crown .tcn{color:#8a5a12;font-weight:600}
+.tc-crown .tcv{color:#a3a198}
+.tc-empty{color:#c7c4bb;font-size:12px;padding:8px 0}
+.tc-arrow{color:#c7c4bb;font-size:18px}
+.tc-head-left{display:flex;align-items:center;gap:8px}
+.tc-stats{display:flex;gap:14px;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid #f1efe9;font-size:12px}
+.tc-stat{display:flex;flex-direction:column;gap:3px}
+.tc-stat-label{color:#a3a198;font-size:10px}
+.tc-stat-value{font-weight:700}
+.tc-stat-value.up{color:#c73e3a}
+.tc-stat-value.down{color:#3159a8}
+.tc-stat-value.flat{color:#6b6b6f}
+/* 서브 화면 */
+.sub-header{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.sub-header h2{font-size:19px;font-weight:700;color:#1c1c1e;letter-spacing:-.01em}
+.sub-back{cursor:pointer;font-size:22px;color:#a3a198}
+.sub-back:hover{color:#1c1c1e}
+.sub-nav{display:flex;align-items:center;gap:12px;margin-left:auto}
+.sub-arrow{font-size:13px;color:#8a5a12;cursor:pointer;padding:5px 9px;border-radius:7px;background:#f1efe9;font-weight:600}
+.sub-arrow:hover{background:#e9e7e1}
+/* 서브 테이블 */
+.stock-table{width:100%;border-collapse:collapse}
+.stock-table th{text-align:left;padding:10px 12px;font-size:11px;font-weight:600;color:#a3a198;border-bottom:1px solid #e9e7e1;position:sticky;top:0;background:#f6f5f2}
+.stock-table td{padding:11px 12px;font-size:13px;border-bottom:1px solid #f1efe9}
+.stock-table tr:hover td{background:#faf9f6}
+.sn{font-weight:600;color:#1c1c1e}
+.sc{color:#a3a198;font-size:11px}
+.sd{color:#a3a198;font-size:11px;margin-top:2px}
+.st-tags{display:flex;gap:3px;flex-wrap:wrap;margin-top:4px}
+.st-tag{font-size:10px;background:#f1efe9;color:#6b6b6f;padding:2px 7px;border-radius:8px;font-weight:500}
+.price{text-align:right}
+.rate{text-align:right;font-weight:700}
+.rate.up{color:#c73e3a}
+.rate.down{color:#3159a8}
+.rate.flat{color:#a3a198}
+.tv{text-align:right;color:#8a8a8f;font-size:12px}
+.rk-badge{display:inline-block;width:20px;height:20px;border-radius:5px;text-align:center;line-height:20px;font-size:10px;font-weight:700;color:#fff;margin-right:6px}
+/* 에러 */
+.error-msg{background:#fbeceb;color:#c73e3a;padding:12px 16px;border-radius:10px;font-size:13px;margin:10px 0}
+/* 편집 모달 */
+.modal-overlay{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(28,28,30,.45);z-index:200;align-items:center;justify-content:center}
+.modal-overlay.show{display:flex}
+.modal-box{background:#ffffff;border-radius:14px;padding:22px;width:90%;max-width:400px;border:1px solid #eeece6;position:relative;z-index:210;box-shadow:0 20px 40px rgba(28,28,30,.18)}
+.modal-box h3{font-size:16px;font-weight:700;color:#1c1c1e;margin-bottom:14px}
+.modal-box label{display:block;font-size:12px;color:#6b6b6f;margin-bottom:4px;margin-top:10px}
+.modal-box input{width:100%;padding:9px 11px;border-radius:8px;border:1px solid #e9e7e1;background:#faf9f6;color:#1c1c1e;font-size:13px;outline:none}
+.modal-box input:focus{border-color:#c8952e}
+.modal-btns{display:flex;gap:8px;margin-top:18px;justify-content:flex-end}
+.modal-toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1c1c1e;color:#fff;padding:11px 22px;border-radius:10px;font-size:13px;font-weight:600;z-index:300;display:none;box-shadow:0 8px 24px rgba(28,28,30,.25)}
+.stock-table tr.editable:hover td{cursor:pointer;background:#faf9f6}
+/* 시간외 상승률 탭 */
+.af-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.af-note{font-size:12px;color:#8a8a8f;line-height:1.6;background:#ffffff;border:1px solid #e9e7e1;border-radius:10px;padding:10px 14px;margin-bottom:12px}
+.af-note b{color:#3a3a3d}
+.af-themes{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
+.af-themes-label{font-size:12px;color:#8a8a8f;font-weight:600;margin-right:2px}
+.af-chip{font-size:12px;background:#fbe9cf;color:#8a5a12;padding:4px 10px;border-radius:14px;font-weight:600}
+.mk{display:inline-block;font-size:10px;font-weight:700;padding:1px 6px;border-radius:5px;margin-left:4px;vertical-align:1px}
+.mk-nxt{background:#e6ecf8;color:#3159a8}
+.mk-ovt{background:#f3e8f6;color:#7a3f8f}
+.st-tag.solo{background:#fbeceb;color:#c73e3a}
+.af-sub{font-size:11px;color:#a3a198;margin-top:2px}
+/* 🎯 종가베팅 탭 */
+.jg-sec{margin-bottom:22px}
+.jg-title{font-size:15px;font-weight:700;color:#1c1c1e;margin-bottom:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.jg-title small{font-size:12px;color:#a3a198;font-weight:500}
+.jg-box{background:#ffffff;border:1px solid #e9e7e1;border-radius:14px;padding:16px 18px}
+.jg-signal{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.jg-light{font-size:15px;font-weight:700;padding:8px 14px;border-radius:10px;white-space:nowrap}
+.jg-light.g{background:#e2f2e6;color:#1f7a41}
+.jg-light.y{background:#fbe9cf;color:#8a5a12}
+.jg-light.r{background:#fbeceb;color:#c73e3a}
+.jg-light.n{background:#f1efe9;color:#8a8a8f}
+.jg-idx{display:flex;gap:18px;flex-wrap:wrap;font-size:13px}
+.jg-idx b{font-size:14px}
+.jg-msg{font-size:13px;color:#3a3a3d;line-height:1.7;margin-top:10px}
+.jg-time{font-size:12px;color:#8a5a12;background:#fbf4e6;border-radius:8px;padding:8px 12px;margin-bottom:14px;line-height:1.6}
+.jg-score{display:inline-block;font-size:11px;font-weight:700;padding:3px 8px;border-radius:6px;white-space:nowrap}
+.jg-score.s3{background:#e2f2e6;color:#1f7a41}
+.jg-score.s2{background:#fbe9cf;color:#8a5a12}
+.jg-score.s1{background:#f1efe9;color:#8a8a8f}
+.jg-chk{font-size:11px;color:#6b6b6f;margin-top:3px;line-height:1.6}
+.jg-chk span{margin-right:8px;white-space:nowrap}
+.jg-theme{font-size:11px;color:#8a5a12;font-weight:600}
+.jg-guide{font-size:12px;color:#8a8a8f;line-height:1.8}
+.jg-guide b{color:#3a3a3d}
+.jg-themes{display:flex;flex-direction:column;gap:2px}
+.jg-trow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 6px;border-radius:8px;cursor:pointer}
+.jg-trow:hover{background:#faf9f6}
+.jg-tn{font-size:14px;font-weight:700;color:#1c1c1e}
+.jg-tm{font-size:12px;color:#8a8a8f;margin-left:auto}
+.jg-tag{font-size:10px;font-weight:700;padding:2px 7px;border-radius:6px}
+.jg-tag.idx{background:#e6ecf8;color:#3159a8}
+.jg-tag.rev{background:#fbeceb;color:#c73e3a}
+.jg-tag.big{background:#e2f2e6;color:#1f7a41}
+.jg-tag.small{background:#f1efe9;color:#8a8a8f}
+.jg-flow{font-size:12px;color:#6b6b6f;margin-top:10px;padding-top:10px;border-top:1px solid #f1efe9;line-height:1.8}
+.jg-flow b{color:#8a5a12}
+.jg-rivals{display:flex;flex-wrap:wrap;gap:8px}
+.jg-rival{font-size:13px;background:#faf9f6;border:1px solid #eeece6;border-radius:8px;padding:6px 10px}
+.jg-rival i{font-style:normal;font-size:11px;color:#8a5a12}
+/* 후보 카드 */
+.jg-cards{display:flex;flex-direction:column;gap:10px}
+.jg-card{background:#ffffff;border:1px solid #e9e7e1;border-radius:14px;padding:14px 16px}
+.jg-card-top{display:flex;align-items:flex-start;gap:10px}
+.jg-card-top .jg-score{margin-top:2px;flex-shrink:0}
+.jg-card-name{flex:1;min-width:0}
+.jg-card-name .sn{font-size:16px}
+.jg-card-rate{font-size:18px;font-weight:800;white-space:nowrap}
+.jg-card-meta{font-size:13px;color:#6b6b6f;margin:6px 0 8px}
+.jg-card-meta b{color:#1c1c1e}
+.jg-chk{display:flex;flex-wrap:wrap;gap:6px}
+.jg-chk span{margin:0;background:#f6f5f2;border-radius:7px;padding:4px 8px;font-size:12px;color:#3a3a3d;white-space:nowrap}
+/* 한눈에 요약 */
+.jg-sum{background:#1c1c1e;color:#ffffff;border-radius:14px;padding:14px 16px;margin-bottom:12px;display:flex;flex-direction:column;gap:10px}
+.jg-sum-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:14px}
+.jg-sum-row b{color:#f6dcae}
+.jg-sum .jg-light{font-size:14px;padding:6px 12px}
+.jg-sum-idx{font-size:13px;color:#d6d4cd}
+/* 접기/펼치기 */
+.jg-details summary{cursor:pointer;list-style:none}
+.jg-details summary::-webkit-details-marker{display:none}
+.jg-details summary::before{content:'▸';margin-right:2px;color:#a3a198}
+.jg-details[open] summary::before{content:'▾'}
+/* 모바일 전용 새로고침 버튼 */
+.jg-fab{display:none}
+@media(max-width:600px){
+  .jg-tm{margin-left:0;flex-basis:100%}
+  .header-inner{padding:10px 14px}
+  .header h1{font-size:16px;flex:1 0 auto}
+  .header-right{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .header-right::-webkit-scrollbar{display:none}
+  .header-right .btn{padding:7px 10px;font-size:12px}
+  .filter-bar{display:none}
+  .container{padding:12px 12px 90px}
+  .jg-sec{margin-bottom:18px}
+  .jg-title{font-size:16px}
+  .jg-title small{display:block;width:100%;font-size:12px;line-height:1.5}
+  .jg-box{padding:14px}
+  .jg-signal{gap:10px}
+  .jg-idx{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;width:100%;font-size:13px}
+  .jg-msg{font-size:14px;line-height:1.75}
+  .jg-time{font-size:13px}
+  .jg-trow{padding:10px 4px;border-bottom:1px solid #f1efe9;border-radius:0}
+  .jg-trow:last-child{border-bottom:none}
+  .jg-tn{font-size:15px}
+  .jg-tm{font-size:12.5px}
+  .jg-card{padding:14px}
+  .jg-card-name .sn{font-size:16px}
+  .jg-chk span{font-size:12.5px;padding:5px 8px}
+  .jg-rival{font-size:13px;flex:1 1 calc(50% - 8px)}
+  .jg-guide{font-size:13px;line-height:1.85}
+  .jg-fab{display:flex;position:fixed;right:16px;bottom:20px;z-index:150;background:#1c1c1e;color:#fff;border:none;border-radius:28px;padding:14px 18px;font-size:14px;font-weight:700;box-shadow:0 8px 24px rgba(28,28,30,.3);align-items:center;gap:6px}
+  .jg-fab:disabled{opacity:.6}
+}
+@media(max-width:600px){
+.theme-grid{grid-template-columns:1fr;gap:10px}
+.container{padding:14px 12px}
+.header-inner{padding:12px 16px;justify-content:flex-start}
+.header h1{font-size:15px;flex:1 0 100%}
+.header-right{width:100%;gap:6px}
+.header-right .btn{padding:6px 10px;font-size:11px}
+.header-right .st{font-size:10px;padding:4px 8px}
+.tc{padding:14px}
+.tc-name{font-size:15px}
+.tc-head{margin-bottom:12px}
+.tc-stats{gap:10px}
+.tc-stat-label{font-size:10px}
+.tc-stat-value{font-size:13px}
+.tc-sn{font-size:13px}
+.tc-sr{font-size:13px}
+.tc-tv{font-size:11px;min-width:40px}
+.tc-rk{width:19px;height:19px;font-size:10px}
+.tc-crown{font-size:11px}
+.filter-bar{flex-direction:column;align-items:flex-start;gap:6px}
+.filter-info{font-size:11px}
+.sort-tabs{flex-wrap:nowrap;gap:3px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin:0 -12px;padding-left:12px;padding-right:12px;width:calc(100% + 24px)}
+.sort-tabs::-webkit-scrollbar{display:none}
+.sort-tab{padding:8px 12px;font-size:12.5px;white-space:nowrap;flex-shrink:0}
+.stock-table th{padding:8px 6px;font-size:10px}
+.stock-table td{padding:8px 6px;font-size:11.5px}
+.sn{font-size:12px}
+.sc{font-size:10px}
+.tv{font-size:11px}
+.rk-badge{width:17px;height:17px;line-height:17px;font-size:9px}
+}
+</style>
+</head>
+<body>
+<!-- 🎯 종가베팅 전용 페이지 (메인 대시보드 index.html은 그대로 두고 따로 만든 페이지)
+     · 테마/종목 데이터와 시세는 메인 대시보드와 같은 저장소(localStorage)를 같이 씀
+       → 메인에서 시세를 불러왔으면 여기서도 바로 보이고, 여기서 불러오면 메인에도 반영됨 -->
+<div class="header">
+<div class="header-inner">
+<h1>🎯 종가베팅 체크리스트</h1>
+<div class="header-right">
+<span class="st off" id="stB">⏸ 대기중</span>
+<button class="btn btn-primary btn-small" id="rfB" onclick="fetchAll()">🔄 시세 불러오기</button>
+<button class="btn btn-secondary btn-small" onclick="importData()">📥 데이터</button>
+<button class="btn btn-secondary btn-small" onclick="location.href='index.html'">📊 대시보드</button>
+<button class="btn btn-secondary btn-small" onclick="location.href='watchlist.html'">📅 추적노트</button>
+</div>
+</div>
+</div>
+<div class="status-bar">
+<div class="status-bar-inner">
+<div class="prog-area" id="pgA">
+<div class="prog-bar"><div class="prog-fill" id="pgF"></div></div>
+<div class="prog-text" id="pgT"></div>
+</div>
+<div id="errA"></div>
+</div>
+</div>
+<div class="container">
+<div class="filter-bar"><span class="filter-info" id="filterInfo"></span></div>
+<div id="mainView"></div>
+</div>
+<div class="modal-toast" id="editToast"></div>
+<button class="jg-fab" id="jgFab" onclick="jgRefresh()">🔄 새로고침</button>
+
+<script>
+// ─── 데이터 ───
+const STORAGE_KEY = 'stock-dashboard-data';
+const LIVE_KEY = 'stock-live-data'; // 시세 데이터 저장용
+const TOP_FILTER_KEY = 'stock-dashboard-top-filter'; // 상승 테마만 보기 상태 저장용
+const AFTER_KEY = 'stock-after-data'; // 시간외 상승률 TOP20 저장용
+let afterData = null; // { items:[...], fetchedAt, errors }
+let afterLoading = false;
+let liveData = {}; // code -> {price, change, rate, up, tradingValue, ...}
+let currentView = 'main'; // main | sub
+let currentThemeIdx = -1;
+let viewMode = 'theme'; // jongga | theme | theme_tv | all | tv | rate_up | after (상단 7개 탭)
+const INDEX_KEY = 'stock-index-data'; // 코스피/코스닥 지수 저장용 (종가베팅 탭 신호등)
+let indexData = null; // { kospi:{...}, kosdaq:{...}, fetchedAt }
+let showAllThemes = false; // 테마 "더보기" 펼침 상태
+const THEME_DISPLAY_LIMIT = 9; // 기본으로 보여줄 테마 개수
+
+function loadData() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch(e) {}
+  return { themes: [], version: 1 };
+}
+
+function saveData(data) {
+  data.lastUpdated = new Date().toISOString();
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+// 시세 데이터 저장/불러오기
+function saveLiveData() {
+  try {
+    localStorage.setItem(LIVE_KEY, JSON.stringify({
+      data: liveData,
+      savedAt: new Date().toISOString()
+    }));
+  } catch(e) {}
+}
+function loadLiveData() {
+  try {
+    const raw = localStorage.getItem(LIVE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      liveData = parsed.data || {};
+      return parsed.savedAt || null;
+    }
+  } catch(e) {}
+  return null;
+}
+
+// 뷰 모드 저장/불러오기
+function loadViewMode() {
+  try {
+    const raw = localStorage.getItem(TOP_FILTER_KEY);
+    if (raw === 'jongga' || raw === 'theme' || raw === 'theme_tv' || raw === 'all' || raw === 'tv' || raw === 'rate_up' || raw === 'after') return raw;
+  } catch(e) {}
+  return 'theme'; // 기본값
+}
+function saveViewMode() {
+  try { localStorage.setItem(TOP_FILTER_KEY, viewMode); } catch(e) {}
+}
+
+// ─── 포맷 유틸 ───
+function fPrice(v) { return v ? v.toLocaleString() + '원' : '-'; }
+function fRate(v) { 
+  if (v === null || v === undefined) return '-';
+  const sign = v > 0 ? '+' : '';
+  return sign + v.toFixed(2) + '%';
+}
+function fTV(v) {
+  if (!v) return '-';
+  if (v >= 1000000000000) return (v/1000000000000).toFixed(1) + '조';
+  if (v >= 100000000) return (v/100000000).toFixed(0) + '억';
+  if (v >= 10000) return (v/10000).toFixed(0) + '만';
+  return v.toLocaleString();
+}
+
+const RC = ['rk1','rk2','rk3','rk4','rk5'];
+
+// ─── 테마 카드 계산 (테마보기·테마 거래대금·전체보기·종가베팅 탭 공통) ───
+function computeThemeCards(data, viewMode) {
+  // 테마별 데이터 계산 (실시간 데이터 결합)
+  const themeCards = data.themes.map((theme, ti) => {
+    const stocks = theme.stocks.map(s => {
+      const live = s.code ? liveData[s.code] : null;
+      return {
+        ...s,
+        price: live ? live.price : 0,
+        change: live ? live.change : 0,
+        rate: live ? live.rate : 0,
+        up: live ? live.up : null,
+        tradingValue: live ? live.tradingValue : 0,
+        high: live ? live.high : 0,
+        low: live ? live.low : 0
+      };
+    });
+
+    // 상승 중인 종목을 등락률 높은 순으로 정렬한 전체 목록
+    // (TOP5를 뽑는 후보 목록. "종목 선점" 방식에서 이미 다른 테마가 가져간 종목을
+    //  건너뛰고 다음 종목으로 채울 때 이 목록을 사용함)
+    const risingSorted = stocks
+      .filter(s => s.rate > 0)
+      .sort((a, b) => b.rate - a.rate);
+
+    // 거래대금이 잡힌 종목을 거래대금 많은 순으로 정렬한 전체 목록
+    // ("테마 거래대금" 탭에서 TOP5를 뽑는 후보 목록. 오르든 내리든 돈이 몰린 순서)
+    const tvSorted = stocks
+      .filter(s => s.tradingValue > 0)
+      .sort((a, b) => b.tradingValue - a.tradingValue);
+
+    // 상승 종목 TOP5 (등락률 높은 순)
+    const top5 = risingSorted.slice(0, 5);
+
+    // 거래대금 대장주
+    const tvKing = stocks.filter(s => s.tradingValue > 0)
+      .sort((a, b) => b.tradingValue - a.tradingValue)[0] || null;
+
+    // 평균 등락률 (테마 강도)
+    const ratesWithData = stocks.filter(s => s.rate !== 0);
+    const avgRate = ratesWithData.length > 0
+      ? ratesWithData.reduce((s, st) => s + st.rate, 0) / ratesWithData.length
+      : 0;
+
+    // 1위 종목 상승률 (대장주 상승률 — 동점일 때 보조 기준으로 사용)
+    const topRate = top5.length > 0 ? top5[0].rate : -Infinity;
+
+    // 상승 종목 수 / 시세 확인된 종목 수
+    const riseCount = stocks.filter(s => s.rate > 0).length;
+    const dataCount = ratesWithData.length;
+    const riseRatio = dataCount > 0 ? riseCount / dataCount : 0;
+
+    // 테마 전체 거래대금 합계 (돈이 얼마나 몰렸는지 — 등락률 동점일 때 2순위 기준)
+    const totalTV = stocks.reduce((sum, s) => sum + (s.tradingValue || 0), 0);
+
+    // 카드에 보이는 TOP5 상승 종목의 등락률을 다 더한 값 (1차 정렬 기준)
+    const top5RateSum = top5.reduce((sum, s) => sum + (s.rate || 0), 0);
+    // 카드에 보이는 TOP5 상승 종목의 거래대금을 다 더한 값 (2차 정렬 기준)
+    const top5TV = top5.reduce((sum, s) => sum + (s.tradingValue || 0), 0);
+
+    // 참여도 점수 = 상승 종목 수 × 상승 비율 (테마 전체 종목 기준, 현재는 중복 테마 필터링에 미사용 — 참고용 지표)
+    const strengthScore = riseCount * riseRatio;
+
+    // "테마 거래대금" 탭에서 쓸 값: 거래대금 상위 5종목 합계
+    const tvTop5 = tvSorted.slice(0, 5);
+    const tvTop5Sum = tvTop5.reduce((sum, s) => sum + (s.tradingValue || 0), 0);
+
+    return { theme, ti, stocks, risingSorted, tvSorted, top5, tvKing, avgRate, topRate, riseCount, dataCount, riseRatio, totalTV, top5RateSum, top5TV, tvTop5Sum, strengthScore };
+  });
+
+  // ─── 종목 선점 방식: 같은 종목이 여러 테마 카드에 중복으로 나오지 않게 함 ───
+  // 예전에는 "TOP5가 겹치는 테마 자체를 숨기는" 방식이었는데, 한 종목이 10개 넘는 테마에
+  // 동시에 속하는 경우가 많아서 테마가 대량으로 사라지는 문제가 있었음.
+  // 그래서 테마는 그대로 다 두고, 종목 쪽을 나눠 갖는 방식으로 변경:
+  //   1) 강한 테마부터 순서대로 자기 TOP5를 먼저 "선점"
+  //   2) 약한 테마는 이미 선점된 종목을 건너뛰고 다음 상승 종목으로 TOP5를 채움
+  // → 테마는 하나도 안 사라지고, 같은 종목이 두 카드에 나오지도 않음
+  // "테마보기" 탭에서만 적용하고, "전체보기" 탭은 원본 그대로 보여줌
+  // "테마보기"와 "테마 거래대금"은 TOP5를 뽑는 방식(등락률 기준 선점)이 완전히 동일함.
+  // 차이는 딱 하나, 맨 마지막에 카드를 무엇으로 줄 세우냐(등락률 합 vs 거래대금 합)뿐.
+  let dedupedThemeCards;
+  if (viewMode === 'all') {
+    dedupedThemeCards = themeCards; // 전체보기: 원본 그대로 (같은 종목이 여러 테마에 나올 수 있음)
+  } else {
+    // 선점 우선순위: 원래 TOP5 등락률 합이 큰 테마 → 거래대금 합 → 원래 순서
+    const claimOrder = themeCards.slice().sort((a, b) =>
+      (b.top5RateSum - a.top5RateSum) || (b.top5TV - a.top5TV) || (a.ti - b.ti)
+    );
+
+    const takenCodes = new Set();
+    claimOrder.forEach(tc => {
+      const picked = [];
+      for (const s of tc.risingSorted) {
+        if (!s.code || takenCodes.has(s.code)) continue;
+        picked.push(s);
+        takenCodes.add(s.code);
+        if (picked.length === 5) break;
+      }
+      // 새로 뽑힌 TOP5로 교체하고, 카드에 표시되는 지표도 다시 계산
+      tc.top5 = picked;
+      tc.top5RateSum = picked.reduce((sum, s) => sum + (s.rate || 0), 0);
+      tc.top5TV = picked.reduce((sum, s) => sum + (s.tradingValue || 0), 0);
+    });
+
+    dedupedThemeCards = themeCards;
+  }
+
+  // 정렬 기준 (TOP5 종목 구성은 위에서 이미 등락률 기준으로 동일하게 뽑힘)
+  //  · 테마 거래대금 탭: 그 TOP5의 거래대금 합계(top5TV)가 큰 테마부터
+  //  · 그 외 탭: TOP5 종목 등락률 합계(top5RateSum)가 높은 테마부터
+  if (viewMode === 'theme_tv') {
+    dedupedThemeCards.sort((a, b) => (b.top5TV - a.top5TV) || (b.top5RateSum - a.top5RateSum));
+  } else {
+    dedupedThemeCards.sort((a, b) => b.top5RateSum - a.top5RateSum);
+  }
+  return dedupedThemeCards;
+}
+
+
+// ─── 🎯 종가베팅 탭 ───
+// 시황 강의(11/5) + 매매일지 패턴을 자동 체크리스트로 만든 화면.
+//  핵심 원칙
+//   · 시황 = "내가 산 종목이 지금 시장에서 가장 많은 관심을 받느냐" → 실시간 거래대금 순위 1~3위, 넉넉히 5위 안
+//   · 지수가 오르면 → 반도체·대형주(지수 연동주) / 지수가 빠지면 → 관심이 다른 곳으로 이동 → 지수와 반대로 오르는 "역행 테마"
+//   · 종목은 찾는 게 아니라 "보이는 것" → 후보는 5개 이내. 안 보이면 매매 안 함
+//   · 핫해도 급등 꼭대기에서 사면 안 됨 → 고가 근처에서 버티거나, 관심 유지된 채 잠깐 눌렸을 때
+//   · 오늘 상한가·급등주는 내일 아침 관심을 나눠 갖는 "경쟁자"
+// 아래 숫자들은 기준값이라 바꾸고 싶으면 여기만 고치면 됨
+const JG = {
+  THEME_COUNT: 5,        // 보여줄 주도 테마 개수
+  PICK_COUNT: 5,         // 최종 후보 최대 개수 ("5개 이내로 좁혀진다")
+  RANK_TOP: 5,           // 상승 종목 거래대금 순위 5위 안 → ✅ 시장 관심 최상위
+  RANK_OK: 10,           // 10위 안 → 🟡
+  HIGH_NEAR: 3,          // 고가에서 3% 이내 → ✅ 종가까지 힘이 남아 있음
+  HIGH_PULL: 8,          // 3~8% → 🟡 눌림 (관심이 유지되면 반등 기회) / 8% 넘으면 ❌ 윗꼬리 김
+  HOT_RATE: 20,          // 20% 이상 → ⚠️ 급등 꼭대기 추격 주의
+  LIMIT_RATE: 29.5,      // 상한가로 보는 기준
+  IDX_UP: -0.5,          // 지수(더 약한 쪽)가 이보다 높으면 "지수장"
+  IDX_CRASH: -3,         // 이보다 낮으면 "급락장"
+  SOLO_MIN_RATE: 5,      // 주도 테마 밖 개별 강세주: 5% 이상만
+  // 지수와 거의 같이 움직이는 테마 (지수가 빠지는 날엔 관심에서 멀어짐)
+  INDEX_THEMES: ['반도체 대형주', '반도체', 'HBM', '반도체 소부장', '반도체장비', 'SOCAMM', 'CXL', '시스템반도체', '삼성관계사'],
+  // 지수가 빠질 때 돈이 가는 곳 중 하나 (종목 관리에서 이 이름으로 테마를 만들면 자동 반영)
+  NEW_THEMES: ['신규주', '신규상장'],
+  // 테마의 질 — "대명에너지(2천억)·금양그린파워(948억)·파루(286억)처럼 잡주만 가면 단순 테마,
+  //            한화솔루션 같은 대형주가 같이 가면 정책·실적이 받쳐주는 진짜 테마"
+  BIG_CAP: 10000,        // 시가총액 1조(=10000억) 이상 → 대형주
+  SMALL_CAP: 3000,       // 3천억 미만 → 잡주(소형주)
+  // 2·3등주 동반 — "2·3등주가 20~25% 오르고 있어서 대장을 홀딩, 다 같이 풀리면 매도"
+  FOLLOW_STRONG: 10,     // 2·3등주 평균 10% 이상 → 동반 강함
+  FOLLOW_WEAK: 3,        // 3% 미만 → 대장 혼자
+  // 차트 위치 — "신고가 다 뚫었다(한진칼) → 내일 수급 몰림" / "쌍바닥(대명에너지) → 대충만 돈 들어와도 오름"
+  NEW_HIGH_GAP: 3,       // 52주 최고가에서 3% 이내 → 신고가권
+  BOTTOM_GAP: 30,        // 52주 최저가에서 30% 이내 → 바닥권
+  BOUNCE_MIN: 3,         // 저점 대비 3% 이상 다시 올라오면 "반등 나옴" (관심 받는 종목은 밀려도 반등을 줌)
+  DETAIL_KEY: 'stock-jg-detail', // 시가총액·52주 고저 저장용
+};
+
+// ─── 후보·주도 테마 종목의 시가총액·52주 고가/저가 (단일 시세 API로 따로 받아옴) ───
+let jgDetail = {};
+function loadJgDetail() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(JG.DETAIL_KEY) || 'null');
+    if (raw && raw.date === todayKey()) jgDetail = raw.data || {};
+  } catch(e) {}
+}
+function saveJgDetail() {
+  try { localStorage.setItem(JG.DETAIL_KEY, JSON.stringify({ date: todayKey(), data: jgDetail })); } catch(e) {}
+}
+async function fetchJgDetail(data, tokenParam) {
+  const { cards } = jgThemeCards(data, jgMarket());
+  const codes = new Set();
+  cards.forEach(c => c.risingSorted.slice().sort((a, b) => b.tradingValue - a.tradingValue).slice(0, 3)
+    .forEach(s => s.code && codes.add(s.code)));
+  // 관심 순위 상위 10종목도 (개별 강세 후보)
+  Object.entries(jgAttentionRank()).filter(([, r]) => r <= 10).forEach(([c]) => codes.add(c));
+  const list = Array.from(codes);
+  for (let i = 0; i < list.length; i += 5) {
+    await Promise.all(list.slice(i, i + 5).map(async code => {
+      try {
+        const d = await fetch('/api/stock?code=' + code + (tokenParam || '')).then(r => r.json());
+        if (d.success) jgDetail[code] = { marketCap: d.marketCap || 0, w52High: d.w52High || 0, w52Low: d.w52Low || 0 };
+      } catch(e) {}
+    }));
+    await new Promise(r => setTimeout(r, 250));
+  }
+  saveJgDetail();
+}
+const FLOW_KEY = 'stock-theme-flow'; // 오늘 주도 테마 흐름(시세 불러올 때마다 기록)
+
+function saveIndexData() {
+  try { localStorage.setItem(INDEX_KEY, JSON.stringify(indexData)); } catch(e) {}
+}
+function loadIndexData() {
+  try {
+    const raw = localStorage.getItem(INDEX_KEY);
+    if (raw) indexData = JSON.parse(raw);
+  } catch(e) {}
+}
+
+// 코스피(0001)·코스닥(1001) 지수 받아오기 — "시세 불러오기" 때 같이 실행됨
+async function fetchIndices(tokenParam) {
+  try {
+    const [k, q] = await Promise.all(['0001', '1001'].map(c =>
+      fetch('/api/stock?type=index&code=' + c + (tokenParam || '')).then(r => r.json()).catch(() => ({}))
+    ));
+    if (k.success || q.success) {
+      indexData = { kospi: k.success ? k : null, kosdaq: q.success ? q : null, fetchedAt: new Date().toISOString() };
+      saveIndexData();
+    }
+  } catch(e) {}
+}
+
+// ─── 주도 테마 흐름 기록 ("신규주 1등 → 개별주 1등 → 반도체 1등 …" 순환을 눈으로 보기 위함) ───
+function todayKey() {
+  const d = new Date();
+  return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+}
+function loadThemeFlow() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(FLOW_KEY) || 'null');
+    if (raw && raw.date === todayKey()) return raw;
+  } catch(e) {}
+  return { date: todayKey(), points: [] };
+}
+function saveThemeFlow(data) {
+  try {
+    const cards = computeThemeCards(data, 'theme_tv').filter(c => c.top5.length > 0);
+    cards.forEach(c => { c.heat = c.risingSorted.reduce((sum, x) => sum + (x.tradingValue || 0) * x.rate, 0); });
+    cards.sort((a, b) => b.heat - a.heat);
+    cards.splice(3);
+    if (!cards.length) return;
+    const flow = loadThemeFlow();
+    const t = new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false });
+    flow.points.push({ t, top: cards.map(c => c.theme.name) });
+    flow.points = flow.points.slice(-12); // 최근 12번만
+    localStorage.setItem(FLOW_KEY, JSON.stringify(flow));
+  } catch(e) {}
+}
+
+// 지금 시각에 맞는 안내 문구
+function jgTimeHint() {
+  const now = new Date();
+  const day = now.getDay();
+  const m = now.getHours() * 60 + now.getMinutes();
+  if (day === 0 || day === 6) return '📅 주말이에요. 마지막 거래일 기준 데이터예요.';
+  if (m < 9 * 60) return '🌅 장 시작 전이에요. 어제 종가 기준 데이터예요. 오늘 지수가 오르면 뭐가 갈지, 빠지면 뭐가 갈지 미리 정해두고 시작하세요.';
+  if (m < 14 * 60 + 30) return '⏳ 아직 이른 시간이에요. 주도 테마는 하루에도 여러 번 바뀌어요(순환). <b>2시 30분 이후</b>에 다시 불러와서, 그때도 1등인지 확인하세요.';
+  if (m < 15 * 60 + 20) return '🎯 <b>종가베팅 판단 구간</b>이에요 (2:30~3:20). 시세를 한 번 더 불러와서 최신 순위로 확인하세요.';
+  if (m < 15 * 60 + 30) return '🔔 동시호가 시간이에요 (3:20~3:30). 이 시간 주문은 3시 30분 종가로 체결돼요.';
+  return '🌙 장이 끝났어요. <b>🌙 시간외 상승 탭</b>에서 후보가 시간외에도 오르는지 확인하세요.';
+}
+
+// ① 오늘 장 판단 — 지수 방향으로 "오늘 돈이 갈 곳"을 먼저 나눔
+function jgMarket() {
+  const live = Object.values(liveData).filter(s => s && s.price);
+  const rise = live.filter(s => s.rate > 0).length;
+  const limitUp = live.filter(s => s.rate >= JG.LIMIT_RATE);
+  const breadth = live.length ? rise / live.length : null;
+
+  const k = indexData && indexData.kospi;
+  const q = indexData && indexData.kosdaq;
+  const idxRates = [k, q].filter(Boolean).map(x => x.rate);
+  const worst = idxRates.length ? Math.min(...idxRates) : null;
+
+  // 지수가 없으면 상승 종목 비율로 대신 판단
+  let mode = 'none';
+  if (worst !== null) mode = worst >= JG.IDX_UP ? 'up' : worst >= JG.IDX_CRASH ? 'down' : 'crash';
+  else if (breadth !== null) mode = breadth >= 0.5 ? 'up' : breadth >= 0.25 ? 'down' : 'crash';
+
+  const INFO = {
+    up: {
+      light: 'g', label: '📈 지수장',
+      msg: '지수가 버티거나 오르는 날이에요. 이런 날은 <b>반도체·대형주 같은 지수 연동주</b>에 관심이 몰려요. 반도체 중에서도 차트 위치 좋고 거래대금 큰 종목 위주로 보세요.'
+    },
+    down: {
+      light: 'y', label: '🔄 역행장',
+      msg: '지수가 빠지는 날이에요. 이러면 사람들 눈이 삼성전자·하이닉스에서 떠나 <b>다른 곳</b>으로 가요. 지수와 반대로 오르는 <b>역행 테마</b>(아래 ② 표시)의 대장주만 보세요. 반도체 같은 지수 연동 테마는 후보에서 뺐어요.'
+    },
+    crash: {
+      light: 'r', label: '🔴 급락장',
+      msg: '지수가 크게 무너지는 날이에요. 역행 테마도 같이 밀릴 수 있어요. <b>쉬거나</b>, 역행 테마 대장 1종목만 <b>아주 작게</b> 보세요. 하지 않는 것도 방법이에요.'
+    },
+    none: { light: 'n', label: '⚪ 데이터 없음', msg: '"🔄 시세 불러오기"를 누르면 오늘 장 판단이 나와요.' },
+  };
+  const info = INFO[mode];
+
+  // "오르는 종목이 거의 없으면 오르는 소수가 강하다 / 상한가가 없으면 시장은 하나는 만들어준다"
+  let extra = '';
+  if (breadth !== null && breadth < 0.3) {
+    extra = `오르는 종목이 ${Math.round(breadth * 100)}%밖에 안 돼요. 이런 날 <b>오르는 소수는 그만큼 강한 종목</b>이에요.`;
+    if (!limitUp.length) extra += ' 아직 상한가가 하나도 없어요. 보통 시장은 상한가 종목 하나는 만들어요 → <b>역행 테마 상승률 1위</b>를 주목하세요.';
+  }
+  return { mode, ...info, extra, k, q, rise, total: live.length, breadth, limitUp };
+}
+
+// 상승 종목 전체를 거래대금 순으로 줄 세운 순위 (= 실시간 관심 순위 대용)
+function jgAttentionRank() {
+  const rising = Object.values(liveData).filter(s => s && s.price && s.rate > 0 && s.code)
+    .sort((a, b) => b.tradingValue - a.tradingValue);
+  const rank = {};
+  rising.forEach((s, i) => { rank[s.code] = i + 1; });
+  return rank;
+}
+
+// 종목 하나 체크: ① 시장 관심(거래대금 순위) ② 시황 일치(주도 테마 소속) ③ 종가 위치(고가 대비)
+function jgEval(s, rank, inLeadTheme) {
+  const r = rank[s.code] || null;
+  const attn = r && r <= JG.RANK_TOP ? 1 : r && r <= JG.RANK_OK ? 0.5 : 0;
+  const fit = inLeadTheme ? 1 : 0.5;
+  const highGap = s.high && s.price ? (s.high - s.price) / s.high * 100 : null;
+  const pos = highGap === null ? 0 : highGap <= JG.HIGH_NEAR ? 1 : highGap <= JG.HIGH_PULL ? 0.5 : 0;
+  const limit = s.rate >= JG.LIMIT_RATE;
+  const hot = !limit && s.rate >= JG.HOT_RATE;
+
+  // 차트 위치 (52주 고가·저가를 받아온 종목만 채점, 없으면 ➖로 표시하고 점수에서 뺌)
+  const d = jgDetail[s.code];
+  let chart = null, chartText = '';
+  if (d && d.w52High && s.price) {
+    const nearNewHigh = s.high >= d.w52High || (d.w52High - s.price) / d.w52High * 100 <= JG.NEW_HIGH_GAP;
+    const nearBottom = d.w52Low && (s.price - d.w52Low) / d.w52Low * 100 <= JG.BOTTOM_GAP;
+    chart = nearNewHigh || nearBottom ? 1 : 0.5;
+    chartText = nearNewHigh ? '신고가권' : nearBottom ? '바닥권' : '중간 위치';
+  }
+  const score = attn + fit + pos + (chart === null ? 0 : chart);
+  const maxScore = chart === null ? 3 : 4;
+  const ratio = score / maxScore;
+
+  // 반등: 장중에 밀렸다가 저점 대비 다시 올라왔나 (관심 받는 종목은 밀려도 반등을 준다)
+  const bounce = s.low && s.price > s.low ? (s.price - s.low) / s.low * 100 : 0;
+
+  const mark = v => v === 1 ? '✅' : v === 0.5 ? '🟡' : '❌';
+  const posText = highGap === null ? '' : highGap <= JG.HIGH_NEAR ? '고가권' : highGap <= JG.HIGH_PULL ? '눌림' : '윗꼬리';
+  const checks = [
+    `<span>${mark(attn)} 관심 ${r ? r + '위' : '순위밖'}</span>`,
+    `<span>${mark(fit)} ${inLeadTheme ? '주도테마' : '개별'}</span>`,
+    `<span>${highGap === null ? '➖' : mark(pos)} ${posText}${highGap === null ? '' : ` (-${highGap.toFixed(1)}%)`}</span>`,
+  ];
+  checks.push(`<span>${chart === null ? '➖ 차트위치' : mark(chart) + ' ' + chartText}</span>`);
+  if (highGap !== null && highGap > JG.HIGH_NEAR && bounce >= JG.BOUNCE_MIN) checks.push(`<span>↗ 저점 대비 +${bounce.toFixed(1)}% 반등</span>`);
+  if (d && d.marketCap) checks.push(`<span>🏢 시총 ${fCap(d.marketCap)}</span>`);
+  if (limit) checks.push('<span>🔒 상한가</span>');
+  if (hot) checks.push('<span>⚠️ 급등 추격주의</span>');
+
+  let verdict = 's1', label = '보류';
+  if (limit) { verdict = 's2'; label = '상한가'; }
+  else if (ratio >= 0.75 && !hot) { verdict = 's3'; label = '후보'; }
+  else if (ratio >= 0.5) { verdict = 's2'; label = '관찰'; }
+  return { score: ratio, rank: r, checks: checks.join(''), badge: `<span class="jg-score ${verdict}">${label}</span>`, isPick: label === '후보' };
+}
+
+function fCap(eok) { return eok >= 10000 ? (eok / 10000).toFixed(1) + '조' : Math.round(eok).toLocaleString() + '억'; }
+
+// 테마의 질: 오르는 종목 중 거래대금 상위 3개의 시가총액으로 판단
+function jgThemeQuality(c) {
+  const top = c.risingSorted.slice().sort((a, b) => b.tradingValue - a.tradingValue).slice(0, 3);
+  const caps = top.map(s => jgDetail[s.code] && jgDetail[s.code].marketCap).filter(v => v > 0);
+  if (!caps.length) return '';
+  if (caps.some(v => v >= JG.BIG_CAP)) return '<span class="jg-tag big">대형주 동반</span>';
+  if (caps.every(v => v < JG.SMALL_CAP)) return '<span class="jg-tag small">잡주 위주</span>';
+  return '';
+}
+// 2·3등주 동반: 거래대금 대장을 뺀 나머지 상승 종목 중 상승률 1·2위의 평균
+function jgFollow(c) {
+  const leader = c.risingSorted.slice().sort((a, b) => b.tradingValue - a.tradingValue)[0];
+  const others = c.risingSorted.filter(s => !leader || s.code !== leader.code).slice(0, 2);
+  if (!others.length) return { tag: '<span class="jg-tag small">대장 혼자</span>', avg: 0 };
+  const avg = others.reduce((a, s) => a + s.rate, 0) / others.length;
+  const tag = avg >= JG.FOLLOW_STRONG ? '<span class="jg-tag rev">2·3등주 동반 강함</span>'
+    : avg < JG.FOLLOW_WEAK ? '<span class="jg-tag small">대장 혼자</span>' : '';
+  return { tag, avg };
+}
+
+function jgStockRow(s, ev, sub) {
+  const rateClass = s.rate > 0 ? 'up' : s.rate < 0 ? 'down' : 'flat';
+  return `<div class="jg-card">
+    <div class="jg-card-top">
+      ${ev.badge}
+      <div class="jg-card-name">
+        ${sub ? `<div class="jg-theme">${sub}</div>` : ''}
+        <div class="sn">${s.name} <span class="sc">${s.code}</span></div>
+      </div>
+      <div class="jg-card-rate rate ${rateClass}">${fRate(s.rate)}</div>
+    </div>
+    <div class="jg-card-meta">${fPrice(s.price)} · 거래대금 <b>${fTV(s.tradingValue)}</b></div>
+    <div class="jg-chk">${ev.checks}</div>
+  </div>`;
+}
+
+// 주도 테마 고르기
+// 테마 열기 = 오르는 종목들의 (거래대금 × 상승률) 합 → 돈도 많이 몰리고 실제로 많이 오른 테마가 위로
+// (큰 종목 하나가 +0.2% 올라 거래대금만 큰 테마가 1등 되는 것 방지)
+function jgThemeCards(data, mk) {
+  const allCards = computeThemeCards(data, 'theme_tv').filter(c => c.top5.length > 0);
+  allCards.forEach(c => {
+    c.heat = c.risingSorted.reduce((sum, x) => sum + (x.tradingValue || 0) * x.rate, 0);
+    c.risingTV = c.risingSorted.reduce((sum, x) => sum + (x.tradingValue || 0), 0);
+  });
+  allCards.sort((a, b) => b.heat - a.heat);
+  const downDay = mk.mode === 'down' || mk.mode === 'crash';
+  let cards = downDay ? allCards.filter(c => !JG.INDEX_THEMES.includes(c.theme.name)) : allCards;
+  if (!cards.length) cards = allCards;
+  return { cards: cards.slice(0, JG.THEME_COUNT), downDay };
+}
+
+function renderJongga(data) {
+  const mainView = document.getElementById('mainView');
+  const mk = jgMarket();
+  document.getElementById('filterInfo').textContent = '시황 = 내 종목이 지금 시장에서 가장 많은 관심을 받느냐';
+
+  let html = '%%SUMMARY%%' + `<div class="jg-time">${jgTimeHint()}</div>`;
+
+  // ① 오늘 장 판단
+  const idxHtml = [['코스피', mk.k], ['코스닥', mk.q]].map(([n, x]) => {
+    if (!x) return `<span>${n} <b style="color:#a3a198">-</b></span>`;
+    const c = x.rate > 0 ? 'up' : x.rate < 0 ? 'down' : 'flat';
+    return `<span>${n} <b class="rate ${c}">${x.price.toLocaleString(undefined, { maximumFractionDigits: 2 })} (${fRate(x.rate)})</b></span>`;
+  }).join('');
+  const breadthHtml = mk.total
+    ? `<span>상승 <b>${mk.rise}/${mk.total}</b> (${Math.round(mk.breadth * 100)}%)</span><span>상한가 <b>${mk.limitUp.length}</b></span>`
+    : '';
+  html += `<div class="jg-sec">
+    <div class="jg-title">① 오늘 장 판단 <small>지수가 오르면 지수 연동주, 빠지면 역행 테마로 돈이 가요</small></div>
+    <div class="jg-box">
+      <div class="jg-signal">
+        <span class="jg-light ${mk.light}">${mk.label}</span>
+        <div class="jg-idx">${idxHtml}${breadthHtml}</div>
+      </div>
+      <div class="jg-msg">${mk.msg}${mk.extra ? '<br>' + mk.extra : ''}</div>
+    </div>
+  </div>`;
+
+  // ② 주도 테마 (지수 빠지는 날엔 지수 연동 테마 제외 → 역행 테마만)
+  const { cards, downDay } = jgThemeCards(data, mk);
+  const isIdx = c => JG.INDEX_THEMES.includes(c.theme.name);
+
+  if (!cards.length) {
+    html += `<div class="empty">
+      <div class="empty-icon">🎯</div>
+      <div class="empty-text">아직 시세가 없어요.<br>"🔄 시세 불러오기"를 눌러주세요.</div>
+      <button class="btn btn-primary" onclick="fetchAll()" style="margin-top:16px">🔄 시세 불러오기</button>
+    </div>`;
+    mainView.innerHTML = html.replace('%%SUMMARY%%', '');
+    return;
+  }
+
+  const flow = loadThemeFlow();
+  const flowHtml = flow.points.length >= 2
+    ? `<div class="jg-flow">🔁 오늘 흐름: ${flow.points.map(p => `<span><b>${p.t}</b> ${p.top[0]}</span>`).join(' → ')}</div>`
+    : '';
+  html += `<div class="jg-sec">
+    <div class="jg-title">② 오늘 돈이 몰린 테마 <small>돈이 많이 몰리고 + 실제로 많이 오른 순${downDay ? ' · 지수 연동 테마 제외' : ''}</small></div>
+    <div class="jg-box">
+      <div class="jg-themes">${cards.map((c, i) => {
+        const tag = (isIdx(c) ? '<span class="jg-tag idx">지수연동</span>' : downDay && c.avgRate > 0 ? '<span class="jg-tag rev">역행</span>' : '')
+          + (JG.NEW_THEMES.includes(c.theme.name) ? '<span class="jg-tag rev">신규주</span>' : '')
+          + jgThemeQuality(c) + jgFollow(c).tag;
+        return `<div class="jg-trow" onclick="location.href='index.html'" title="대시보드에서 자세히 보기">
+          <span class="jg-tn">${i + 1}. ${c.theme.name}</span>${tag}
+          <span class="jg-tm">상승 ${c.riseCount}/${c.dataCount} · 평균 ${fRate(c.avgRate)} · 오른 종목 거래대금 ${fTV(c.risingTV)}</span>
+        </div>`;
+      }).join('')}</div>
+      ${flowHtml}
+    </div>
+  </div>`;
+
+  // ③ 오늘의 후보 — 테마별 거래대금 대장 1종목 + 주도 테마 밖 강세주 → 점수순 5개 이내
+  const rank = jgAttentionRank();
+  const leadCodes = new Set();
+  cards.forEach(c => c.stocks.forEach(s => { if (s.code) leadCodes.add(s.code); }));
+  const shown = new Set();
+  const pool = [];
+  cards.forEach(c => {
+    const leader = c.risingSorted.filter(s => s.code && !shown.has(s.code))
+      .sort((a, b) => b.tradingValue - a.tradingValue)[0];
+    if (!leader) return;
+    shown.add(leader.code);
+    pool.push({ s: leader, sub: `#${c.theme.name} 대장`, ev: jgEval(leader, rank, true) });
+  });
+  // 주도 테마 밖이지만 관심 순위 상위인 개별 강세주 (Tima "개별이슈" 개념)
+  const soloMap = {};
+  data.themes.forEach(t => t.stocks.forEach(s => {
+    if (!s.code || leadCodes.has(s.code) || shown.has(s.code) || soloMap[s.code]) return;
+    const live = liveData[s.code];
+    if (!live || !live.price || live.rate < JG.SOLO_MIN_RATE) return;
+    if (downDay && JG.INDEX_THEMES.includes(t.name)) return;
+    soloMap[s.code] = { s: { ...s, ...live, name: s.name, code: s.code }, sub: `#${t.name} · 개별 강세` };
+  }));
+  Object.values(soloMap).sort((a, b) => b.s.tradingValue - a.s.tradingValue).slice(0, 3).forEach(o => {
+    pool.push({ ...o, ev: jgEval(o.s, rank, false) });
+  });
+  pool.sort((a, b) => (b.ev.score - a.ev.score) || ((a.ev.rank || 999) - (b.ev.rank || 999)));
+  const picks = pool.slice(0, JG.PICK_COUNT);
+  const pickCount = picks.filter(p => p.ev.isPick).length;
+
+  html += `<div class="jg-sec">
+    <div class="jg-title">③ 오늘의 후보 ${pickCount ? `<span class="jg-score s3">후보 ${pickCount}개</span>` : '<span class="jg-score s1">후보 없음</span>'}
+      <small>종목은 찾는 게 아니라 "보이는 것" · 최대 ${JG.PICK_COUNT}개</small></div>
+    ${pickCount ? '' : '<div class="jg-time" style="background:#f1efe9;color:#6b6b6f">✋ 체크를 다 통과한 종목이 없어요. <b>안 보이면 매매 안 하는 것</b>도 실력이에요.</div>'}
+    <div class="jg-cards">`;
+  picks.forEach(p => { html += jgStockRow(p.s, p.ev, p.sub); });
+  html += `</div></div>`;
+
+  // 한눈에 요약 (맨 위)
+  const worstIdx = [mk.k, mk.q].filter(Boolean).map(x => x.rate);
+  const idxSum = worstIdx.length ? `코스피 ${mk.k ? fRate(mk.k.rate) : '-'} · 코스닥 ${mk.q ? fRate(mk.q.rate) : '-'}` : '';
+  const topPick = picks.find(p => p.ev.isPick);
+  const summary = `<div class="jg-sum">
+    <div class="jg-sum-row"><span class="jg-light ${mk.light}">${mk.label}</span><span class="jg-sum-idx">${idxSum}</span></div>
+    <div class="jg-sum-row"><span>🔥 1위 테마 <b>${cards[0].theme.name}</b></span>
+      <span>🎯 ${pickCount ? `후보 <b>${pickCount}개</b>${topPick ? ` · ${topPick.s.name}` : ''}` : '<b>후보 없음</b>'}</span></div>
+  </div>`;
+
+  // ④ 내일 아침 경쟁자 — 오늘 상한가·급등주는 내일 아침 관심을 나눠 가져감
+  const rivals = Object.values(liveData)
+    .filter(s => s && s.code && s.rate >= JG.HOT_RATE && !shown.has(s.code))
+    .sort((a, b) => b.rate - a.rate || b.tradingValue - a.tradingValue).slice(0, 6);
+  if (rivals.length) {
+    const codeName = {};
+    data.themes.forEach(t => t.stocks.forEach(s => { if (s.code && !codeName[s.code]) codeName[s.code] = { name: s.name, theme: t.name }; }));
+    html += `<div class="jg-sec">
+      <div class="jg-title">④ 내일 아침 경쟁자 <small>오늘 ${JG.HOT_RATE}% 이상 · 내일 아침 관심을 나눠 가져감 (지수↑ 지수연동 유리 / 지수↓ 역행 유리)</small></div>
+      <div class="jg-box jg-rivals">${rivals.map(s => {
+        const info = codeName[s.code] || { name: s.name || s.code, theme: '' };
+        return `<span class="jg-rival">${s.rate >= JG.LIMIT_RATE ? '🔒' : '🔥'} ${info.name} <b class="rate up">${fRate(s.rate)}</b>${info.theme ? ` <i>#${info.theme}</i>` : ''}</span>`;
+      }).join('')}</div>
+    </div>`;
+  }
+
+  // ⑤ 직접 확인할 것 + 판정 기준
+  html += `<div class="jg-sec">
+    <details class="jg-details">
+    <summary class="jg-title">⑤ 직접 확인할 것 · 판정 기준 <small>눌러서 펼치기</small></summary>
+    <div class="jg-box jg-guide">
+      <b>프로그램이 못 보는 것 3가지</b> — 후보를 누르기 전에 직접 확인하세요<br>
+      · <b>재료</b>: 오른 이유(뉴스)가 오늘 시황과 맞나요? 시황과 안 맞는 재료는 한 번 오르고 반등 없이 빠지기 쉬워요.<br>
+      · <b>차트 위치</b>: 신고가를 뚫었거나 바닥에서 막 올라오는 자리인가요? 위에 물린 사람이 많은 자리면 무거워요.<br>
+      · <b>종목 성격</b>: 한 번 가면 끝까지 가는 종목인지, 올랐다가 늘 꼬리 달고 죽는 종목인지. 신규주는 보호예수(상장 후 1개월 등) 풀리기 전후를 확인하세요.<br>
+      · <b>수급</b>: 외국인·기관·프로그램이 같이 사주는지 (HTS 투자자별 매매동향에서 확인).<br><br>
+      <b>매수 전에 정할 것</b><br>
+      · <b>얼마나 들고 갈지</b>를 사기 전에 정하세요 — 잠깐 먹고 나올지(스캘핑), 오늘만 들지, 다음날까지 갈지. 안 정하면 조금 오르다 무서워서 팔아버려요.<br>
+      · <b>상한가 강도</b>: 대장이 상한가여도 같은 테마 2·3등주가 같이 안 버티면 "센 상한가"가 아니에요. 다음날 불안할 수 있어요.<br>
+      · <b>밤사이 미국</b>: 장 마감 후 나스닥 선물 방향 확인 — 오르면 내일은 반도체·지수주, 빠지면 역행 테마 쪽이 유리해요.<br>
+      · <b>신규주</b>: "📋 종목 관리"에서 <b>신규주</b>라는 이름의 테마를 만들어 최근 상장 종목을 넣어두면 여기 자동으로 잡혀요. 지수 빠지는 날 돈이 가는 곳 중 하나예요.<br><br>
+      <b>태그 뜻</b>: <span class="jg-tag big">대형주 동반</span> 시총 1조 넘는 종목이 같이 오름 → 정책·실적이 받쳐주는 진짜 테마 ·
+      <span class="jg-tag small">잡주 위주</span> 시총 3천억 미만만 오름 → 단순 테마일 수 있음 ·
+      <span class="jg-tag rev">2·3등주 동반 강함</span> 2·3등주도 평균 ${JG.FOLLOW_STRONG}% 이상 → 대장 홀딩 근거 ·
+      <span class="jg-tag small">대장 혼자</span> 따라오는 종목이 없음<br><br>
+      <b>판정</b>: 관심 순위 · 주도테마 · 종가 위치 · 차트 위치(52주 신고가권/바닥권) — ✅ 1점, 🟡 0.5점 → 만점의 <b>75% 이상 후보</b> · 50% 이상 관찰 · 그 아래 보류 (차트 위치를 아직 못 받은 종목은 3개로 채점)<br>
+      <b>관심 순위</b>: 오르는 종목 전체를 거래대금 순으로 세운 순위예요. 매수한 종목이 ${JG.RANK_TOP}위 안에 없으면 시황 면에서는 실패한 매매에 가까워요.<br>
+      <b>종가 위치</b>: 고가권(-${JG.HIGH_NEAR}% 이내)은 끝까지 힘이 남은 것, 눌림(-${JG.HIGH_NEAR}~${JG.HIGH_PULL}%)은 관심이 유지되면 반등 기회, 윗꼬리(-${JG.HIGH_PULL}% 초과)는 관심이 떠난 것.<br>
+      <b>장 마감 후</b>: 🌙 시간외 상승 탭에서 후보가 시간외에도 오르는지 확인 → 다음날 프리장·시초가 상승 시 분할 매도.<br>
+      <span style="color:#a3a198">※ 판단을 돕는 정리 화면이에요. 매수·매도 결정은 본인 판단으로 하세요.</span>
+    </div>
+    </details>
+  </div>`;
+
+  mainView.innerHTML = html.replace('%%SUMMARY%%', summary);
+}
+
+// ─── 시세 불러오기 (한국투자증권 API) ───
+async function fetchAll() {
+  const data = loadData();
+  const btn = document.getElementById('rfB');
+  const bg = document.getElementById('stB');
+  const pa = document.getElementById('pgA');
+  const pf = document.getElementById('pgF');
+  const pt = document.getElementById('pgT');
+
+  // 모든 종목코드 수집 (중복 제거)
+  const allCodes = new Set();
+  data.themes.forEach(t => t.stocks.forEach(s => { if (s.code) allCodes.add(s.code); }));
+
+  if (allCodes.size === 0) {
+    document.getElementById('errA').innerHTML = '<div class="error-msg">⚠️ 종목코드가 입력된 종목이 없어요. "종목 관리"에서 6자리 종목코드를 넣어주세요.</div>';
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = '⏳ 토큰 준비 중...';
+  bg.className = 'st ld';
+  bg.textContent = '⏳ 수신중';
+  pa.style.display = 'block';
+  document.getElementById('errA').innerHTML = '';
+
+  // 토큰을 딱 1번만 미리 받아온 다음, 모든 요청에 재사용 (동시 요청으로 인한 중복 토큰 발급 방지)
+  let sharedToken = null;
+  try {
+    const tokenRes = await fetch('/api/stock?action=token');
+    const tokenData = await tokenRes.json();
+    if (tokenData.success) sharedToken = tokenData.token;
+  } catch (e) {}
+
+  btn.textContent = '⏳ 불러오는 중...';
+
+  let done = 0, ok = 0;
+  const total = allCodes.size;
+  const codeList = Array.from(allCodes);
+  const tokenParam = sharedToken ? `&token=${sharedToken}` : '';
+
+  // ★ 속도 개선: 종목을 1개씩 요청하지 않고, 한투 "관심종목 멀티시세" API로
+  //   최대 30종목을 묶어서 한 번에 요청함 (요청 횟수가 최대 1/30로 줄어듦)
+  const GROUP_SIZE = 30;      // 한 번의 요청에 담을 종목 수 (한투 API 최대치)
+  const BATCH_SIZE = 5;       // 그룹 요청을 동시에 몇 개까지 보낼지 (API 제재 방지)
+  const BATCH_DELAY = 250;    // 배치(그룹 묶음) 사이 대기 시간(ms)
+
+  // 종목코드를 30개씩 그룹으로 나눔
+  function chunk(list, size) {
+    const out = [];
+    for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size));
+    return out;
+  }
+
+  let failedCodes = new Set();
+
+  async function fetchGroup(codesInGroup, isRetry) {
+    try {
+      const res = await fetch('/api/stock?action=multi&codes=' + codesInGroup.join(',') + tokenParam);
+      const d = await res.json();
+      if (d.success && Array.isArray(d.results)) {
+        const returnedCodes = new Set();
+        d.results.forEach(item => {
+          if (item.code) {
+            liveData[item.code] = item;
+            returnedCodes.add(item.code);
+            ok++;
+          }
+        });
+        // 요청했는데 응답에 없는 종목은 실패로 처리 (상장폐지/코드오류 등)
+        codesInGroup.forEach(c => {
+          if (!returnedCodes.has(c)) failedCodes.add(c);
+          else failedCodes.delete(c);
+        });
+      } else {
+        codesInGroup.forEach(c => failedCodes.add(c));
+      }
+    } catch (e) {
+      codesInGroup.forEach(c => failedCodes.add(c));
+    }
+    if (!isRetry) {
+      done = Math.min(done + codesInGroup.length, total);
+      pf.style.width = Math.round(done / total * 100) + '%';
+      pt.textContent = `${done}/${total} 종목 (성공:${ok})`;
+    }
+  }
+
+  const groups = chunk(codeList, GROUP_SIZE);
+  for (let i = 0; i < groups.length; i += BATCH_SIZE) {
+    const batch = groups.slice(i, i + BATCH_SIZE);
+    await Promise.all(batch.map(g => fetchGroup(g, false)));
+    await new Promise(r => setTimeout(r, BATCH_DELAY));
+  }
+
+  // 실패한 종목 자동 재시도 (최대 2회, 역시 30개씩 묶어서)
+  for (let retryRound = 1; retryRound <= 2 && failedCodes.size > 0; retryRound++) {
+    const retryList = Array.from(failedCodes);
+    pt.textContent = `재시도 중... (${retryList.length}개 종목, ${retryRound}차)`;
+    const retryGroups = chunk(retryList, GROUP_SIZE);
+    for (let i = 0; i < retryGroups.length; i += BATCH_SIZE) {
+      const batch = retryGroups.slice(i, i + BATCH_SIZE);
+      await Promise.all(batch.map(g => fetchGroup(g, true)));
+      await new Promise(r => setTimeout(r, BATCH_DELAY));
+    }
+    pt.textContent = `${total}/${total} 종목 (성공:${ok}, 재시도 ${retryRound}차 완료)`;
+  }
+
+  // 최종 안전장치: 30개씩 묶어서도 계속 실패하는 종목은
+  // "그 묶음 안에 문제있는 종목 1개 때문에 나머지까지 같이 실패 처리"되는 경우가 있어서
+  // 남은 종목만 1개씩 다시 확인해봄 (억울하게 낀 정상 종목 구제용)
+  if (failedCodes.size > 0) {
+    const singleRetryList = Array.from(failedCodes);
+    pt.textContent = `개별 재확인 중... (${singleRetryList.length}개 종목)`;
+
+    async function fetchOneFinal(code) {
+      try {
+        const res = await fetch('/api/stock?code=' + code + tokenParam);
+        const d = await res.json();
+        if (d.success) {
+          liveData[code] = d;
+          ok++;
+          failedCodes.delete(code);
+        }
+      } catch (e) {
+        // 실패 시 failedCodes에 그대로 남겨둠 (진짜 문제있는 종목으로 확정)
+      }
+    }
+
+    const SINGLE_BATCH = 5;
+    for (let i = 0; i < singleRetryList.length; i += SINGLE_BATCH) {
+      const batch = singleRetryList.slice(i, i + SINGLE_BATCH);
+      await Promise.all(batch.map(c => fetchOneFinal(c)));
+      await new Promise(r => setTimeout(r, 250));
+    }
+    pt.textContent = `${total}/${total} 종목 (성공:${ok}, 개별 재확인 완료)`;
+  }
+
+  // 코스피·코스닥 지수도 같이 받아옴 (🎯 종가베팅 탭 신호등용)
+  pt.textContent = '지수 확인 중...';
+  await fetchIndices(tokenParam);
+  saveThemeFlow(data); // 오늘 주도 테마 흐름 기록 (🎯 종가베팅 탭)
+  pt.textContent = '후보 시가총액·52주 고저 확인 중...';
+  await fetchJgDetail(data, tokenParam);
+
+  // 렌더 갱신
+  renderJongga(loadData());
+
+  // 시세 데이터를 localStorage에 저장 (껐다 켜도 유지)
+  saveLiveData();
+
+  const ts = new Date().toLocaleString('ko-KR', { hour:'2-digit', minute:'2-digit', second:'2-digit' });
+  if (ok === 0) {
+    document.getElementById('errA').innerHTML = '<div class="error-msg">❌ API 연결 실패. Vercel 환경변수(KIS_APPKEY, KIS_APPSECRET)를 확인하세요.</div>';
+    bg.className = 'st off';
+    bg.textContent = '❌ 실패';
+  } else {
+    bg.className = 'st on';
+    bg.textContent = `🟢 실시간 · ${ts}`;
+    if (failedCodes.size > 0) {
+      // 실패한 종목코드 → 종목명 찾기 (테마 데이터에서 이름을 조회)
+      const codeNameMap = {};
+      data.themes.forEach(t => t.stocks.forEach(s => {
+        if (s.code && !codeNameMap[s.code]) codeNameMap[s.code] = s.name || '';
+      }));
+      const failedList = Array.from(failedCodes)
+        .map(c => `${codeNameMap[c] || '이름없음'}(${c})`)
+        .join(', ');
+      document.getElementById('errA').innerHTML =
+        `<div class="error-msg">⚠️ ${failedCodes.size}개 종목은 묶음 재시도 + 개별 재확인까지 해도 실패했어요. 상장폐지·거래정지 종목이거나 코드 오류일 수 있어요.<br>` +
+        `<span style="font-size:12px;opacity:0.85;">실패 종목: ${failedList}</span></div>`;
+    }
+  }
+  btn.disabled = false;
+  btn.textContent = '🔄 시세 불러오기';
+  setTimeout(() => { pa.style.display = 'none'; }, 2000);
+}
+
+// ─── 데이터 가져오기 (서버에서 최신 데이터 자동 로드) ───
+async function importData() {
+  const toast = document.getElementById('editToast');
+  try {
+    toast.textContent = '📥 데이터 가져오는 중...';
+    toast.style.display = 'block';
+    const res = await fetch('/data.json?' + Date.now());
+    if (!res.ok) throw new Error('파일을 찾을 수 없습니다');
+    const data = await res.json();
+    data.lastUpdated = new Date().toISOString();
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    toast.textContent = '✅ 테마 ' + data.themes.length + '개 데이터 가져오기 완료!';
+    setTimeout(() => { toast.style.display = 'none'; location.reload(); }, 1500);
+  } catch (e) {
+    toast.style.background = '#450a0a';
+    toast.style.color = '#fca5a5';
+    toast.textContent = '❌ 데이터 가져오기 실패: ' + e.message;
+    setTimeout(() => { toast.style.display = 'none'; toast.style.background = '#065f46'; toast.style.color = '#6ee7b7'; }, 3000);
+  }
+}
+
+// 휴대폰용 아래쪽 새로고침 버튼 (누르면 시세 불러오기 + 맨 위로)
+async function jgRefresh() {
+  const fab = document.getElementById('jgFab');
+  if (fab.disabled) return;
+  fab.disabled = true; fab.textContent = '⏳ 불러오는 중';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  try { await fetchAll(); } finally { fab.disabled = false; fab.textContent = '🔄 새로고침'; }
+}
+
+// ─── 초기: 저장된 시세·지수 불러와서 바로 화면 그리기 ───
+loadIndexData();
+loadJgDetail();
+const savedAt = loadLiveData();
+if (savedAt) {
+  const t = new Date(savedAt).toLocaleString('ko-KR', { month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit' });
+  document.getElementById('stB').className = 'st on';
+  document.getElementById('stB').textContent = `💾 저장됨 · ${t}`;
+}
+if (loadData().themes.length === 0) {
+  document.getElementById('mainView').innerHTML = `<div class="empty"><div class="empty-icon">📁</div><div class="empty-text">테마 데이터가 없어요.<br>"📥 데이터 가져오기"를 먼저 눌러주세요.</div><button class="btn btn-primary" onclick="importData()" style="margin-top:16px">📥 데이터 가져오기</button></div>`;
+} else {
+  renderJongga(loadData());
+}
+</script>
+</body>
+</html>
