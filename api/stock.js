@@ -388,7 +388,9 @@ function formatOutput(o, code) {
     tradingValue: parseInt(o.acml_tr_pbmn) || 0,
     high: parseInt(o.stck_hgpr) || 0,
     low: parseInt(o.stck_lwpr) || 0,
-    marketCap: parseInt(o.hts_avls) || 0,
+    marketCap: parseInt(o.hts_avls) || 0, // 시가총액 (억원 단위)
+    w52High: parseInt(o.w52_hgpr) || 0,   // 52주 최고가 (🎯 종가베팅: 신고가권 판단)
+    w52Low: parseInt(o.w52_lwpr) || 0,    // 52주 최저가 (🎯 종가베팅: 바닥권 판단)
   };
 }
 
