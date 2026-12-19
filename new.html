@@ -104,6 +104,21 @@ button.chip.on{border-color:var(--acc);color:var(--acc);font-weight:600}
 .cp .m{display:block;width:100%;height:40px;font-size:13px;color:var(--sub)}
 .cadd{display:block;margin-top:12px}.cadd select{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:0 14px;font-size:16px}
 @media(max-width:560px){.cp{padding:15px 13px 8px}.cp .h{display:block}.cp .h strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:16px;letter-spacing:-.6px}.cp .h strong em{margin-right:5px}.cp .w{grid-template-columns:minmax(0,1fr) auto;font-size:14px;gap:6px;letter-spacing:-.4px}.cp .w i{display:none}nav a{font-size:13px!important}}
+/* 관심 탭 */
+.tabs{display:flex;gap:7px;overflow-x:auto;padding:13px 2px 2px;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:none;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:8px 15px;font-size:14px}
+.tabs .on{border-color:var(--acc);color:var(--acc);font-weight:600}.tabs .ad{border-style:dashed;border-color:#c5ccd8;color:var(--sub);background:none}.tabs .ad.on{border-style:solid;border-color:var(--acc);color:var(--acc)}
+.cp.my{margin:0}.cp.my .h{justify-content:flex-start;padding-right:0;flex-wrap:nowrap}.cp .ed{margin-left:auto;color:var(--acc);font-size:14.5px;font-weight:600;padding:6px 0 6px 12px;white-space:nowrap}
+.cp.my .sc{height:auto;max-height:320px}.cp.one{margin-top:12px}.cp.one .h{padding-right:0}.cp.one .sc{max-height:none}
+.lb{font-size:13.5px;color:var(--sub);margin:15px 0 7px}.fi{width:100%;height:44px;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:0 14px;font-size:16px}textarea.fi{height:120px;padding:12px 14px;resize:vertical}
+.ro{display:flex;gap:7px}.ro .mv{flex:none;width:42px;border:1px solid var(--line);border-radius:10px;font-size:20px;color:var(--sub)}.ro .mv:disabled{opacity:.35}
+.er{display:flex;align-items:center;min-height:42px;font-size:15px;font-variant-numeric:tabular-nums}.er>span{flex:1;min-width:0}.er small{color:#98a2b3;margin-left:7px}.er b{font-weight:600;width:66px;text-align:right}.er i{font-style:normal;color:var(--sub);font-size:14px;width:76px;text-align:right}
+.er button{width:38px;height:40px;font-size:20px;color:#98a2b3;text-align:right}.er .pl{width:56px;font-size:14px;font-weight:600;color:var(--acc)}
+.sp{display:grid;grid-template-columns:1fr 1fr;gap:0 34px}.dl{display:block;width:100%;border-top:1px solid var(--line);margin-top:16px;padding:14px 0 8px;font-size:13.5px;color:#98a2b3}
+.op{display:block;width:100%;text-align:left;border:1px solid var(--line);border-radius:10px;padding:13px 15px;margin-top:8px}.op b{display:block;font-size:15px;font-weight:600}.op span{font-size:13.5px;color:var(--sub)}.op.on{border-color:var(--acc)}
+.mk{display:block;width:100%;background:var(--ink);color:#fff;border-radius:10px;padding:13px;font-weight:600;margin:16px 0 8px}.lk{display:flex;gap:18px;justify-content:center;margin-top:14px;font-size:13.5px;color:var(--sub)}.lk button{padding:8px}
+@media(max-width:700px){.sp{display:block}}
+@media(max-width:560px){.cp.my .h{display:block;position:relative;padding-right:40px}.cp.my .ed{position:absolute;right:0;top:-4px}.cp.one .h{display:flex;padding-right:0}.cp.one .ed{position:static}.cp.one .w{grid-template-columns:minmax(0,1fr) 66px 76px;font-size:15px}.cp.one .w i{display:block}}
 /* 아래 메뉴 · 뉴스 창 */
 nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);z-index:20;padding-bottom:env(safe-area-inset-bottom)}
 nav div{max-width:820px;margin:0 auto;display:flex}
@@ -176,20 +191,21 @@ async function load(){
       (d.results||[]).forEach(o=>{if(o.code&&o.price)N[o.code]=[o.price,o.rate,Math.round((o.tradingValue||0)/1e7)/10,o.high,o.low]});done++}
     catch(e){if(++j.n<3){await new Promise(r=>setTimeout(r,700*j.n));job.push(j)}else{fails+=j.c.length;done++}}
     $('#pg').style.width=(done/total*100)+'%';
-    if(done===Math.ceil(first.length/30)&&first.length){Object.assign(Q,N);hot=null;route(true)}
+    if(done===Math.ceil(first.length/30)&&first.length){Object.assign(Q,N);hot=null;route('auto')}
   }};
   await Promise.all([...Array(6)].map(work));await idx;
-  if(!Object.keys(Q).length&&Object.keys(N).length){Q=N;IDX=X;hot=null;route(true)}   // 처음 열 때는 먼저 보여줌
+  if(!Object.keys(Q).length&&Object.keys(N).length){Q=N;IDX=X;hot=null;route('auto')}   // 처음 열 때는 먼저 보여줌
   await addNxt(N,tk);
   const ok=Object.keys(N).length;
   if(ok){Q={...Q,...N};IDX={...IDX,...X};stamp=Date.now();store.set('n_quotes',{t:stamp,q:Q,x:IDX})}
   else loadErr='시세를 받지 못했습니다. 잠시 후 다시 눌러주세요.';
-  loading=false;hot=null;status();route(true);
+  loading=false;hot=null;status();route('auto');
   setTimeout(()=>$('#pg').style.width='0',500);
 }
 // NXT 거래까지 합친 거래대금: 많이 거래됐거나 오른 종목(순위에 영향을 주는 종목)만 다시 받아옴
 async function addNxt(N,tk){
-  let c=Object.keys(N).filter(k=>N[k][2]>=100||(N[k][1]>=3&&N[k][2]>=20)).sort((a,b)=>N[b][2]-N[a][2]);
+  const my=new Set(tabs.flatMap(t=>t.c));
+  let c=Object.keys(N).filter(k=>N[k][2]>=100||my.has(k)||(N[k][1]>=3&&N[k][2]>=20)).sort((a,b)=>N[b][2]-N[a][2]);
   const all=c.length;note='거래대금 합치는 중';status();
   for(let round=0;round<2&&c.length;round++){const miss=[];
     for(let i=0;i<c.length;i+=40){const part=c.slice(i,i+40);let v={};
@@ -262,6 +278,40 @@ function packs(){
     ...cmp.map(n=>themes[tId[n]]).filter(t=>t&&!h.list.some(b=>b.t===t)).map(t=>pack(t,0,t.m))].filter(g=>g.m.length);
 }
 
+// ── 관심 탭: 이 기기에만 저장. 메인·비교·엑셀 원본에는 영향 없음 ──
+let tabs=store.get('n_tabs',null);
+if(!tabs){tabs=fav.s.length?[{id:'t1',name:'관심 종목',c:[...fav.s]}]:[];store.set('n_tabs',tabs)}
+let cur=store.get('n_tab','all'),mode='',find_='',neu={name:'',how:'',theme:''};
+const saveTabs=()=>store.set('n_tabs',tabs);
+const tab=()=>tabs.find(t=>t.id===cur);
+const newId=()=>'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+const hits=()=>{const k=find_.replace(/\s/g,'').toLowerCase();return k?stocks.filter(s=>s.name.replace(/\s/g,'').toLowerCase().includes(k)||s.code.toLowerCase()===k).sort((a,b)=>a.name.length-b.name.length).slice(0,8):[]};
+const rate=s=>q(s)?'<b class="'+cls(q(s)[1])+'">'+(q(s)[1]>0?'+':'')+q(s)[1].toFixed(1)+'%</b>':'<b></b>';
+function hitRows(){const t=tab();if(!find_.trim())return '';const h=hits();
+  return h.length?h.map(s=>{const on=t.c.includes(s.code);return '<div class="er"><span>'+esc(s.name)+'<small>'+s.code+'</small></span>'+rate(s)+'<button class="pl" data-put="'+s.code+'" aria-label="'+esc(s.name)+(on?' 빼기':' 담기')+'">'+(on?'담김':'담기')+'</button></div>'}).join(''):'<p class="note">맞는 종목이 없습니다.</p>'}
+function myCard(t,one){const all=t.c.map(c=>byCode[c]).filter(Boolean).sort(byRate),m=all.filter(q),u=m.filter(s=>q(s)[1]>0).length,d=m.filter(s=>q(s)[1]<0).length;
+  return '<section class="cp my'+(one?' one':'')+'"><div class="h"><strong>'+esc(t.name)+'</strong>'+(m.length?'<span>'+m.length+'개 중 <b class="'+(u>=d?'up':'down')+'">'+u+'개 상승</b></span>':'')+'<button class="ed" data-edit="'+t.id+'" aria-label="'+esc(t.name)+' 편집">편집</button></div>'+
+    '<div class="ud"><i style="flex:'+u+';background:var(--up)"></i><i style="flex:'+(m.length-u-d)+'"></i><i style="flex:'+d+';background:var(--down)"></i></div>'+
+    (all.length?'<div class="sc" tabindex="0" aria-label="'+esc(t.name)+' 종목">'+all.map(s=>'<button class="w" data-news="'+s.code+'"><span>'+esc(s.name)+'</span>'+rate(s)+'<i>'+(q(s)?won(q(s)[2]):'')+'</i></button>').join('')+'</div>':'<p class="note" style="padding-bottom:12px">담긴 종목이 없습니다. 편집을 눌러 담아주세요.</p>')+'</section>'}
+function myEdit(t){const i=tabs.indexOf(t),m=t.c.map(c=>byCode[c]).filter(Boolean).sort(byRate);
+  return '<section class="cp one"><div class="h"><strong>탭 설정</strong><button class="ed" data-done>완료</button></div><div class="sp"><div><label class="lb" for="tn_" style="display:block">탭 이름</label><div class="ro"><input class="fi" id="tn_" data-name maxlength="20" value="'+esc(t.name)+'"><button class="mv" data-mv="-1" aria-label="앞으로 옮기기"'+(i?'':' disabled')+'>‹</button><button class="mv" data-mv="1" aria-label="뒤로 옮기기"'+(i<tabs.length-1?'':' disabled')+'>›</button></div>'+
+    '<label class="lb" for="fd_" style="display:block">종목 담기</label><input class="fi" id="fd_" data-find placeholder="종목 이름이나 코드" autocomplete="off" value="'+esc(find_)+'"><div id="hr">'+hitRows()+'</div></div>'+
+    '<div><div class="lb">담긴 종목 '+m.length+'개</div>'+(m.map(s=>'<div class="er"><span>'+esc(s.name)+'</span>'+rate(s)+'<i>'+(q(s)?won(q(s)[2]):'')+'</i><button data-put="'+s.code+'" aria-label="'+esc(s.name)+' 빼기">×</button></div>').join('')||'<p class="note" style="margin-top:0">아직 없습니다.</p>')+'</div></div><button class="dl" data-del>이 탭 지우기</button></section>'}
+function myNew(){const o=(k,a,b)=>'<button class="op'+(neu.how===k?' on':'')+'" data-how="'+k+'" aria-pressed="'+(neu.how===k)+'"><b>'+a+'</b><span>'+b+'</span></button>';
+  return '<section class="cp one"><div class="h"><strong>새 탭</strong><button class="ed" data-done style="color:var(--sub)">취소</button></div><label class="lb" for="nn_" style="display:block">탭 이름</label><input class="fi" id="nn_" data-nn maxlength="20" placeholder="예: 종가 후보" value="'+esc(neu.name)+'"><div class="lb">종목은 어떻게 담을까요?</div>'+
+    o('','직접 찾아서 담기','빈 탭으로 시작')+o('x','엑셀 테마에서 가져오기','테마 종목을 모두 담고, 필요 없는 종목 빼기')+
+    (neu.how==='x'?'<label class="cadd"><select data-nt aria-label="가져올 테마"><option value="">테마 고르기</option>'+cats.map(c=>'<optgroup label="'+esc(c.name)+'">'+c.ids.map(i=>'<option'+(themes[i].name===neu.theme?' selected':'')+' value="'+esc(themes[i].name)+'">'+esc(themes[i].name)+' ('+themes[i].m.length+'개)</option>').join('')+'</optgroup>').join('')+'</select></label>':'')+
+    '<button class="mk" data-make>만들기</button></section>'}
+// 목록 옮기기: "탭 이름: 종목, 종목" 한 줄에 탭 하나
+const tabText=()=>tabs.map(t=>t.name.replace(/[:\n]/g,' ')+': '+t.c.map(c=>byCode[c]?byCode[c].name:c).join(', ')).join('\n');
+function takeText(x){const by={};stocks.forEach(s=>{by[s.name.replace(/\s/g,'')]=s.code});let n=0;const no=[];
+  x.split('\n').forEach(l=>{const i=l.indexOf(':');if(i<1)return;const name=l.slice(0,i).trim().slice(0,20);if(!name)return;
+    const c=l.slice(i+1).split(',').map(w=>w.replace(/\s/g,'')).filter(Boolean).map(w=>{const k=by[w]||(byCode[w]?w:'');if(!k)no.push(w);return k}).filter(Boolean);
+    let t=tabs.find(t=>t.name===name);if(!t){t={id:newId(),name,c:[]};tabs.push(t)}t.c=[...new Set([...t.c,...c])];n++});
+  saveTabs();return {n,no}}
+function ioSheet(give){const d=$('#dg');
+  d.innerHTML='<div class="sheet"><div class="h"><span>'+(give?'목록 복사하기':'목록 붙여넣기')+'</span><button class="x" data-x>닫기</button></div><p class="note" style="margin:4px 0 10px">'+(give?'이 글을 복사해서 다른 기기의 목록 붙여넣기에 넣으면 똑같이 만들어집니다.':'복사한 목록을 넣어주세요. 이름이 같은 탭이 있으면 그 탭에 더해집니다.')+'</p><textarea class="fi" id="io" aria-label="목록"'+(give?' readonly':' placeholder="보안: 안랩, 라온시큐어"')+'>'+(give?esc(tabText()):'')+'</textarea><button class="mk" data-io="'+(give?'copy':'paste')+'">'+(give?'복사':'넣기')+'</button><p class="note" id="iom" role="status"></p></div>';d.showModal()}
+
 // ── 뉴스 ──
 const kw=n=>n.replace(/\s*\(.*?\)/g,'').split('/')[0].trim();
 const nCache={};
@@ -283,8 +333,8 @@ const day=d=>{const x=new Date(d);return isNaN(x)?'':x.toLocaleDateString('ko-KR
 const A=(u,c,h)=>'<a href="'+esc(u)+'" target="_blank" rel="noopener" '+(c?'class="'+c+'"':'')+'>'+h+'</a>';
 const nSearch=w=>'https://search.naver.com/search.naver?where=news&sort=1&query='+encodeURIComponent(w);
 async function openStock(code){
-  const s=byCode[code];if(!s)return;const d=$('#dg'),on=fav.s.includes(code),u='https://m.stock.naver.com/domestic/stock/'+code;
-  d.innerHTML='<div class="sheet"><div class="h"><span>'+esc(s.name)+'</span><button class="x" data-x>닫기</button></div><div class="go">'+A(u+'/total','','차트·시세')+A(u+'/news','','뉴스 전체')+'<a href="#" data-fs="'+code+'">'+(on?'관심 해제':'관심 추가')+'</a></div><div id="sn">뉴스를 찾고 있습니다.</div></div>';
+  const s=byCode[code];if(!s)return;const d=$('#dg'),u='https://m.stock.naver.com/domestic/stock/'+code;
+  d.innerHTML='<div class="sheet"><div class="h"><span>'+esc(s.name)+'</span><button class="x" data-x>닫기</button></div><div class="go">'+A(u+'/total','','차트·시세')+A(u+'/news','','뉴스 전체')+'</div><div class="lb" style="margin-top:0">관심 탭에 담기</div><div class="chips" style="margin:0 0 14px">'+(tabs.map(t=>'<button class="chip'+(t.c.includes(code)?' on':'')+'" data-fs="'+code+'" data-in="'+t.id+'" aria-pressed="'+t.c.includes(code)+'">'+esc(t.name)+'</button>').join('')||'<button class="chip" data-fs="'+code+'" data-in="">+ 관심 종목</button>')+'</div><div id="sn">뉴스를 찾고 있습니다.</div></div>';
   d.showModal();
   const n=await news(s.name,[s.name]);if(!$('#sn'))return;
   $('#sn').innerHTML=n&&n.length?n.map(x=>A(x.link,'i',esc(x.title)+'<time>'+day(x.date)+'</time>')).join(''):'<p class="note">'+(NOKEY.v?'기사 목록은 네이버 뉴스 키를 연결하면 여기에 나옵니다. 지금은 위의 뉴스 전체를 눌러 확인해주세요.':'최근 기사를 찾지 못했습니다. 위의 뉴스 전체를 눌러 확인해주세요.')+'</p>';
@@ -351,9 +401,16 @@ const V={
   },
   after(){return '<div class="panel"><h2 style="margin-top:4px">시간외 상승 TOP20</h2><div id="af"><div class="empty">시간외 시세를 받는 중입니다.</div></div><p class="note">오늘 정규장 종가보다 얼마나 올랐는지 보여줍니다. NXT는 저녁 8시까지, 시간외 단일가는 오후 4~6시에 거래됩니다.</p></div>'},
   fav(){
-    const t=fav.t.map(n=>themes[tId[n]]).filter(Boolean),s=fav.s.map(c=>byCode[c]).filter(Boolean);
-    return '<div class="panel"><h2 style="margin-top:4px">관심 테마 <b>'+t.length+'</b></h2>'+(t.length?tHead+t.map(tRow).join(''):'<div class="empty">테마 화면 오른쪽 위의 하트를 누르면 여기에 모입니다.</div>')+
-      '<h2>관심 종목 <b>'+s.length+'</b></h2>'+(s.length?s.sort(byRate).map(x=>stk(x)).join(''):'<div class="empty">종목의 뉴스를 누른 뒤 관심 추가를 누르면 여기에 모입니다.</div>')+'</div>';
+    if(cur!=='all'&&!tab())cur='all';
+    const T=(id,n,c)=>'<button data-tab="'+id+'" class="'+(c||'')+(mode!=='new'&&cur===id?' on':'')+'" aria-pressed="'+(mode!=='new'&&cur===id)+'">'+esc(n)+'</button>';
+    const head='<div class="tabs">'+T('all','전체')+tabs.map(t=>T(t.id,t.name)).join('')+'<button class="ad'+(mode==='new'?' on':'')+'" data-new>+ 새 탭</button></div>';
+    if(mode==='new')return head+myNew();
+    if(mode==='edit'&&tab())return head+myEdit(tab());
+    if(cur!=='all')return head+myCard(tab(),true);
+    const ft=fav.t.map(n=>themes[tId[n]]).filter(Boolean);
+    return head+(tabs.length?'<div class="two">'+tabs.map(t=>myCard(t)).join('')+'</div>':'<div class="empty" style="margin-top:12px">아직 만든 탭이 없습니다. 위의 + 새 탭을 눌러 시작하세요.</div>')+
+      (ft.length?'<div class="panel"><h2 style="margin-top:4px">관심 테마 <b>'+ft.length+'</b></h2>'+tHead+ft.map(tRow).join('')+'</div>':'')+
+      '<div class="lk">'+(tabs.length?'<button data-give>목록 복사하기</button>':'')+'<button data-take>목록 붙여넣기</button></div>';
   },
   find(w){
     const k=(w||'').replace(/[\s#]/g,'').toLowerCase(),f=n=>n.replace(/\s/g,'').toLowerCase().includes(k);
@@ -365,6 +422,7 @@ const V={
 let last='',seq=0;
 function route(keep){
   if(!themes.length)return;
+  if(keep==='auto'&&$('#v').contains(document.activeElement)&&document.activeElement.matches('input,select')){status();return}
   const [k,a]=here(),key=location.hash,me=++seq;
   const pos=keep?[...document.querySelectorAll('.sc')].map(e=>e.scrollTop):[];
   $('#v').innerHTML=(V[k||'']||V[''])(a);
@@ -428,7 +486,7 @@ async function after(me){
 
 // ── 누르기 ──
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-news],[data-seg],[data-sort],[data-ft],[data-fs],[data-x],[data-drop],[data-back]');
+  const t=e.target.closest('[data-news],[data-seg],[data-sort],[data-ft],[data-fs],[data-x],[data-drop],[data-back],[data-tab],[data-new],[data-edit],[data-done],[data-put],[data-mv],[data-del],[data-how],[data-make],[data-give],[data-take],[data-io]');
   if(!t){if(e.target===$('#dg'))$('#dg').close();return}
   const d=t.dataset,flip=(l,x)=>l.includes(x)?l.splice(l.indexOf(x),1):l.push(x);
   if(d.news)openStock(d.news);
@@ -437,10 +495,31 @@ document.addEventListener('click',e=>{
   else if(d.seg){seg=d.seg;route(true)}
   else if(d.sort){sortBy=d.sort;route(true)}
   else if(d.ft){flip(fav.t,d.ft);store.set('n_fav',fav);route(true)}
-  else if(d.fs){e.preventDefault();flip(fav.s,d.fs);store.set('n_fav',fav);t.textContent=fav.s.includes(d.fs)?'관심 해제':'관심 추가';if(here()[0]==='fav')route(true)}
+  else if(d.fs){let x=tabs.find(y=>y.id===d.in);if(!x){x={id:newId(),name:'관심 종목',c:[]};tabs.push(x);d.in=x.id;t.textContent=x.name}
+    flip(x.c,d.fs);saveTabs();const on=x.c.includes(d.fs);t.classList.toggle('on',on);t.setAttribute('aria-pressed',on);if(here()[0]==='fav')route(true)}
+  else if(d.tab){cur=d.tab;mode='';find_='';store.set('n_tab',cur);route(true)}
+  else if('new' in d){mode='new';neu={name:'',how:'',theme:''};route(true)}
+  else if(d.edit){cur=d.edit;mode='edit';find_='';store.set('n_tab',cur);route()}
+  else if('done' in d){mode='';find_='';route(true)}
+  else if(d.put){flip(tab().c,d.put);saveTabs();route(true)}
+  else if(d.mv){const a=tabs.indexOf(tab()),b=a+ +d.mv;if(tabs[b]){[tabs[a],tabs[b]]=[tabs[b],tabs[a]];saveTabs();route(true)}}
+  else if('del' in d){if(confirm("'"+tab().name+"' 탭을 지울까요? 담긴 종목도 함께 사라집니다.")){tabs=tabs.filter(x=>x.id!==cur);saveTabs();cur='all';mode='';store.set('n_tab',cur);route()}}
+  else if('how' in d){neu.how=d.how;route(true)}
+  else if('make' in d){const th=neu.how==='x'?themes[tId[neu.theme]]:null;if(neu.how==='x'&&!th){$('[data-nt]').focus();return}
+    const x={id:newId(),name:neu.name.trim()||(th?th.name.slice(0,20):'새 탭 '+(tabs.length+1)),c:th?th.m.map(s=>s.code):[]};tabs.push(x);saveTabs();cur=x.id;mode='edit';find_='';store.set('n_tab',cur);route()}
+  else if('give' in d)ioSheet(true);
+  else if('take' in d)ioSheet(false);
+  else if(d.io==='copy'){const b=$('#io');b.select();const ok=()=>$('#iom').textContent='복사했습니다.',no=()=>$('#iom').textContent='글을 길게 눌러 직접 복사해주세요.';navigator.clipboard?navigator.clipboard.writeText(b.value).then(ok,no):no()}
+  else if(d.io==='paste'){const r=takeText($('#io').value);$('#iom').textContent=r.n?r.n+'개 탭을 넣었습니다.'+(r.no.length?' 찾지 못한 종목: '+r.no.slice(0,10).join(', '):''):'목록 모양이 맞지 않습니다. "보안: 안랩, 라온시큐어"처럼 넣어주세요.';if(r.n){cur='all';mode='';route(true)}}
   else $('#dg').close();
 });
+document.addEventListener('input',e=>{const d=e.target.dataset;
+  if('find' in d){find_=e.target.value;$('#hr').innerHTML=hitRows()}
+  if('name' in d){const n=e.target.value.trim();if(n){tab().name=n;saveTabs();const b=document.querySelector('.tabs [data-tab="'+cur+'"]');if(b)b.textContent=n}}
+  if('nn' in d)neu.name=e.target.value;
+});
 document.addEventListener('change',e=>{const d=e.target.dataset;
+  if('nt' in d)neu.theme=e.target.value;
   if('cat' in d)location.hash='#/themes/'+encodeURIComponent(e.target.value);
   if('cadd' in d&&e.target.value){const n=e.target.value;if(hidden().includes(n))setHidden(hidden().filter(x=>x!==n));else{cmp.push(n);store.set('n_cmp',cmp)}route(true)}
   if('th' in d)location.hash=link(e.target.value);
@@ -448,7 +527,7 @@ document.addEventListener('change',e=>{const d=e.target.dataset;
 });
 $('#sf').addEventListener('submit',e=>{e.preventDefault();const w=$('#q').value.trim();if(w)location.hash='#/find/'+encodeURIComponent(w);$('#q').blur()});
 $('#rl').onclick=load;
-addEventListener('hashchange',()=>{if($('#dg').open)$('#dg').close();route()});
+addEventListener('hashchange',()=>{mode='';find_='';if($('#dg').open)$('#dg').close();route()});
 boot();
 </script>
 </body>
