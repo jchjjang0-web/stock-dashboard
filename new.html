@@ -284,6 +284,8 @@ if(!tabs){tabs=fav.s.length?[{id:'t1',name:'관심 종목',c:[...fav.s]}]:[];sto
 let cur=store.get('n_tab','all'),mode='',find_='',neu={name:'',how:'',theme:''};
 const saveTabs=()=>store.set('n_tabs',tabs);
 const tab=()=>tabs.find(t=>t.id===cur);
+// 빈 탭은 자동 삭제. 편집 중인 탭과 종목 창이 열려 있을 때는 기다림
+function prune(){if($('#dg').open)return;const k=tabs.filter(t=>t.c.length||(mode==='edit'&&t.id===cur));if(k.length!==tabs.length){tabs=k;saveTabs()}}
 const newId=()=>'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 const hits=()=>{const k=find_.replace(/\s/g,'').toLowerCase();return k?stocks.filter(s=>s.name.replace(/\s/g,'').toLowerCase().includes(k)||s.code.toLowerCase()===k).sort((a,b)=>a.name.length-b.name.length).slice(0,8):[]};
 const rate=s=>q(s)?'<b class="'+cls(q(s)[1])+'">'+(q(s)[1]>0?'+':'')+q(s)[1].toFixed(1)+'%</b>':'<b></b>';
@@ -401,7 +403,7 @@ const V={
   },
   after(){return '<div class="panel"><h2 style="margin-top:4px">시간외 상승 TOP20</h2><div id="af"><div class="empty">시간외 시세를 받는 중입니다.</div></div><p class="note">오늘 정규장 종가보다 얼마나 올랐는지 보여줍니다. NXT는 저녁 8시까지, 시간외 단일가는 오후 4~6시에 거래됩니다.</p></div>'},
   fav(){
-    if(cur!=='all'&&!tab())cur='all';
+    prune();if(cur!=='all'&&!tab()){cur='all';store.set('n_tab',cur)}
     const T=(id,n,c)=>'<button data-tab="'+id+'" class="'+(c||'')+(mode!=='new'&&cur===id?' on':'')+'" aria-pressed="'+(mode!=='new'&&cur===id)+'">'+esc(n)+'</button>';
     const head='<div class="tabs">'+T('all','전체')+tabs.map(t=>T(t.id,t.name)).join('')+'<button class="ad'+(mode==='new'?' on':'')+'" data-new>+ 새 탭</button></div>';
     if(mode==='new')return head+myNew();
@@ -513,6 +515,7 @@ document.addEventListener('click',e=>{
   else if(d.io==='paste'){const r=takeText($('#io').value);$('#iom').textContent=r.n?r.n+'개 탭을 넣었습니다.'+(r.no.length?' 찾지 못한 종목: '+r.no.slice(0,10).join(', '):''):'목록 모양이 맞지 않습니다. "보안: 안랩, 라온시큐어"처럼 넣어주세요.';if(r.n){cur='all';mode='';route(true)}}
   else $('#dg').close();
 });
+$('#dg').addEventListener('close',()=>{prune();if(here()[0]==='fav')route(true)});
 document.addEventListener('input',e=>{const d=e.target.dataset;
   if('find' in d){find_=e.target.value;$('#hr').innerHTML=hitRows()}
   if('name' in d){const n=e.target.value.trim();if(n){tab().name=n;saveTabs();const b=document.querySelector('.tabs [data-tab="'+cur+'"]');if(b)b.textContent=n}}
