@@ -100,6 +100,7 @@ button.chip.on{border-color:var(--acc);color:var(--acc);font-weight:600}
 .cp .w span:first-child{text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cp .w b{font-weight:600}.cp .w i{font-style:normal;color:var(--sub);font-size:14px}
 .cp .h strong em{font-style:normal;color:var(--acc);margin-right:8px}
 .sc{height:300px;overflow-y:auto;overscroll-behavior:auto;margin-right:-12px;padding-right:12px;scrollbar-width:thin;scrollbar-color:#cdd3dd transparent}
+.thin{font-size:13px;color:var(--sub);border-top:1px solid var(--line);margin-top:8px;padding:12px 0 4px}
 .cp .m{display:block;width:100%;height:40px;font-size:13px;color:var(--sub)}
 .cadd{display:block;margin-top:12px}.cadd select{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:0 14px;font-size:16px}
 @media(max-width:560px){.cp{padding:15px 13px 8px}.cp .h{display:block}.cp .h strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:16px;letter-spacing:-.6px}.cp .h strong em{margin-right:5px}.cp .w{grid-template-columns:minmax(0,1fr) auto;font-size:14px;gap:6px;letter-spacing:-.4px}.cp .w i{display:none}nav a{font-size:13px!important}}
@@ -314,7 +315,7 @@ const V={
     const L=packs();if(!L.length)return wait();
     return '<div class="two">'+L.map(g=>{const m=g.m;
       return '<section class="cp"><a class="h" href="'+link(g.name)+'"><strong>'+(g.rank?'<em>'+g.rank+'</em>':'')+esc(g.name.replace(/\s*\(.*?\)/g,''))+'</strong><span>'+g.m.length+'개 중 <b class="'+(g.u>g.d?'up':'down')+'">'+g.u+'개 상승</b></span></a><div class="ud"><i style="flex:'+g.u+';background:var(--up)"></i><i style="flex:'+(g.m.length-g.u-g.d)+'"></i><i style="flex:'+g.d+';background:var(--down)"></i></div>'+
-        '<div class="sc" tabindex="0" aria-label="'+esc(g.name)+' 종목">'+m.map(s=>'<button class="w" data-news="'+s.code+'"><span>'+esc(s.name)+'</span><b class="'+cls(q(s)[1])+'">'+(q(s)[1]>0?'+':'')+q(s)[1].toFixed(1)+'%</b><i>'+won(val(s))+'</i></button>').join('')+'</div>'+(g.own?'<button class="m" data-drop="'+esc(g.name)+'">비교에서 빼기</button>':'')+'</section>'}).join('')+'</div>'+
+        '<div class="sc" tabindex="0" aria-label="'+esc(g.name)+' 종목">'+m.map((s,i)=>(val(s)<THIN&&(!i||val(m[i-1])>=THIN)?'<div class="thin">거래대금 50억 미만</div>':'')+'<button class="w" data-news="'+s.code+'"><span>'+esc(s.name)+'</span><b class="'+cls(q(s)[1])+'">'+(q(s)[1]>0?'+':'')+q(s)[1].toFixed(1)+'%</b><i>'+won(val(s))+'</i></button>').join('')+'</div>'+(g.own?'<button class="m" data-drop="'+esc(g.name)+'">비교에서 빼기</button>':'')+'</section>'}).join('')+'</div>'+
       '<label class="cadd"><select data-cadd aria-label="비교할 테마 추가"><option value="">비교할 테마 추가</option>'+cats.map(c=>'<optgroup label="'+esc(c.name)+'">'+opt(c.ids.map(i=>themes[i].name).filter(n=>!PICK[n]&&!cmp.includes(n)))+'</optgroup>').join('')+'</select></label>'+
       '<p class="note">메인의 강한 테마가 순서대로 나옵니다. 종목은 상승률이 높은 순서이고, 거래대금 50억 미만은 아래에 나옵니다.</p>';
   },
