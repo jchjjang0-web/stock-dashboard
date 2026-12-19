@@ -100,7 +100,7 @@ button.chip.on{border-color:var(--acc);color:var(--acc);font-weight:600}
 .cp .w span:first-child{text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cp .w b{font-weight:600}.cp .w i{font-style:normal;color:var(--sub);font-size:14px}
 .cp .h strong em{font-style:normal;color:var(--acc);margin-right:8px}
 .sc{height:300px;overflow-y:auto;overscroll-behavior:auto;margin-right:-12px;padding-right:12px;scrollbar-width:thin;scrollbar-color:#cdd3dd transparent}
-.thin{font-size:13px;color:var(--sub);border-top:1px solid var(--line);margin-top:8px;padding:12px 0 4px}
+.cp{position:relative}.rm{position:absolute;top:8px;right:6px;width:36px;height:36px;font-size:20px;line-height:1;color:#98a2b3}.cp .h{padding-right:22px}.back{display:block;width:100%;height:46px;margin-top:12px;font-size:14px;color:var(--sub);background:var(--card);border-radius:10px}
 .cp .m{display:block;width:100%;height:40px;font-size:13px;color:var(--sub)}
 .cadd{display:block;margin-top:12px}.cadd select{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:0 14px;font-size:16px}
 @media(max-width:560px){.cp{padding:15px 13px 8px}.cp .h{display:block}.cp .h strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:16px;letter-spacing:-.6px}.cp .h strong em{margin-right:5px}.cp .w{grid-template-columns:minmax(0,1fr) auto;font-size:14px;gap:6px;letter-spacing:-.4px}.cp .w i{display:none}nav a{font-size:13px!important}}
@@ -234,14 +234,17 @@ const PICK={
   '보안':"안랩,엔키화이트햇,윈스테크넷,한국정보통신,엑스게이트,우리넷,드림시큐리티,코위버,지니언스,에스투더블유,아톤,이글루,에스피소프트,한컴위드,라온시큐어,케이사인,아이씨티케이,파수AI,아이티센피엔에스",
   '로봇':"에이엘로봇,한국피아이엠,마키나락스,삼현,한라캐스트,엔젤로보틱스,티로보틱스,씨메스로보틱스,이랜시스,인탑스,클로봇,빅웨이브로보틱스,레인보우로보틱스,에스피시스템스,에스피지,코스모로보틱스,현대오토에버,휴림로봇"
 };
-const THIN=50;   // 거래대금이 이보다 적은(억) 종목은 아래로 내림
+// 비교에서 뺀 테마는 그날만 빠지고 다음 날 다시 나옴
+const today=()=>new Date().toLocaleDateString('sv',{timeZone:'Asia/Seoul'});
+const hidden=()=>{const h=store.get('n_hide',null);return h&&h.d===today()?h.l:[]};
+const setHidden=l=>store.set('n_hide',{d:today(),l});
 let cmp=store.get('n_cmp',[]),TOT={},totT=0,totBusy=false;
 const val=s=>Math.max((q(s)||[0,0,0])[2],TOT[s.code]||0);
 function packs(){
-  const h=strong();if(!h)return [];
+  const h=strong(),hid=hidden();if(!h)return [];
   const by={};stocks.forEach(s=>by[s.name]=s);
   const hotN=h.list.map(b=>b.t.name),names=[...hotN,...cmp.filter(n=>tId[n]!=null&&!hotN.includes(n))];
-  return names.map(n=>{const i=hotN.indexOf(n),src=PICK[n]?PICK[n].split(',').map(x=>by[x]).filter(Boolean):themes[tId[n]].m,m=src.filter(q).sort((a,b)=>(val(b)>=THIN)-(val(a)>=THIN)||byRate(a,b));
+  return names.filter(n=>!hid.includes(n)).map(n=>{const i=hotN.indexOf(n),src=PICK[n]?PICK[n].split(',').map(x=>by[x]).filter(Boolean):themes[tId[n]].m,m=src.filter(q).sort(byRate);
     return {name:n,rank:i<0?0:i+1,own:i<0,m,u:m.filter(s=>q(s)[1]>0).length,d:m.filter(s=>q(s)[1]<0).length}}).filter(g=>g.m.length);
 }
 async function totals(me){
@@ -312,12 +315,13 @@ const V={
     return '<div class="panel">'+crumb(c)+'<h2>관련 테마 <b>'+c.ids.length+'</b></h2>'+tHead+c.ids.map(i=>tRow(themes[i])).join('')+'</div>';
   },
   compare(){
-    const L=packs();if(!L.length)return wait();
+    const L=packs();if(!L.length&&!hidden().length)return wait();
+    const shown=L.map(g=>g.name);
     return '<div class="two">'+L.map(g=>{const m=g.m;
-      return '<section class="cp"><a class="h" href="'+link(g.name)+'"><strong>'+(g.rank?'<em>'+g.rank+'</em>':'')+esc(g.name.replace(/\s*\(.*?\)/g,''))+'</strong><span>'+g.m.length+'개 중 <b class="'+(g.u>g.d?'up':'down')+'">'+g.u+'개 상승</b></span></a><div class="ud"><i style="flex:'+g.u+';background:var(--up)"></i><i style="flex:'+(g.m.length-g.u-g.d)+'"></i><i style="flex:'+g.d+';background:var(--down)"></i></div>'+
-        '<div class="sc" tabindex="0" aria-label="'+esc(g.name)+' 종목">'+m.map((s,i)=>(val(s)<THIN&&(!i||val(m[i-1])>=THIN)?'<div class="thin">거래대금 50억 미만</div>':'')+'<button class="w" data-news="'+s.code+'"><span>'+esc(s.name)+'</span><b class="'+cls(q(s)[1])+'">'+(q(s)[1]>0?'+':'')+q(s)[1].toFixed(1)+'%</b><i>'+won(val(s))+'</i></button>').join('')+'</div>'+(g.own?'<button class="m" data-drop="'+esc(g.name)+'">비교에서 빼기</button>':'')+'</section>'}).join('')+'</div>'+
-      '<label class="cadd"><select data-cadd aria-label="비교할 테마 추가"><option value="">비교할 테마 추가</option>'+cats.map(c=>'<optgroup label="'+esc(c.name)+'">'+opt(c.ids.map(i=>themes[i].name).filter(n=>!PICK[n]&&!cmp.includes(n)))+'</optgroup>').join('')+'</select></label>'+
-      '<p class="note">메인의 강한 테마가 순서대로 나옵니다. 종목은 상승률이 높은 순서이고, 거래대금 50억 미만은 아래에 나옵니다.</p>';
+      return '<section class="cp"><button class="rm" data-drop="'+esc(g.name)+'" aria-label="'+esc(g.name)+' 빼기">×</button><a class="h" href="'+link(g.name)+'"><strong>'+(g.rank?'<em>'+g.rank+'</em>':'')+esc(g.name.replace(/\s*\(.*?\)/g,''))+'</strong><span>'+g.m.length+'개 중 <b class="'+(g.u>g.d?'up':'down')+'">'+g.u+'개 상승</b></span></a><div class="ud"><i style="flex:'+g.u+';background:var(--up)"></i><i style="flex:'+(g.m.length-g.u-g.d)+'"></i><i style="flex:'+g.d+';background:var(--down)"></i></div>'+
+        '<div class="sc" tabindex="0" aria-label="'+esc(g.name)+' 종목">'+m.map(s=>'<button class="w" data-news="'+s.code+'"><span>'+esc(s.name)+'</span><b class="'+cls(q(s)[1])+'">'+(q(s)[1]>0?'+':'')+q(s)[1].toFixed(1)+'%</b><i>'+won(val(s))+'</i></button>').join('')+'</div>'+''+'</section>'}).join('')+'</div>'+
+      (hidden().length?'<button class="back" data-back>뺀 테마 '+hidden().length+'개 다시 보기</button>':'')+'<label class="cadd"><select data-cadd aria-label="비교할 테마 추가"><option value="">비교할 테마 추가</option>'+cats.map(c=>'<optgroup label="'+esc(c.name)+'">'+opt(c.ids.map(i=>themes[i].name).filter(n=>!shown.includes(n)))+'</optgroup>').join('')+'</select></label>'+
+      '<p class="note">메인의 강한 테마가 순서대로 나옵니다. 종목은 상승률이 높은 순서입니다.</p>';
   },
   theme(name){
     const t=themes[tId[name]];if(!t)return '<div class="empty">없는 테마입니다.</div>';
@@ -420,11 +424,12 @@ async function after(me){
 
 // ── 누르기 ──
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-news],[data-seg],[data-sort],[data-ft],[data-fs],[data-x],[data-drop]');
+  const t=e.target.closest('[data-news],[data-seg],[data-sort],[data-ft],[data-fs],[data-x],[data-drop],[data-back]');
   if(!t){if(e.target===$('#dg'))$('#dg').close();return}
   const d=t.dataset,flip=(l,x)=>l.includes(x)?l.splice(l.indexOf(x),1):l.push(x);
   if(d.news)openStock(d.news);
-  else if(d.drop){cmp=cmp.filter(n=>n!==d.drop);store.set('n_cmp',cmp);route(true)}
+  else if(d.drop){if(cmp.includes(d.drop)){cmp=cmp.filter(n=>n!==d.drop);store.set('n_cmp',cmp)}if(strong().list.some(b=>b.t.name===d.drop))setHidden([...hidden(),d.drop]);route(true)}
+  else if('back' in d){setHidden([]);route(true)}
   else if(d.seg){seg=d.seg;route(true)}
   else if(d.sort){sortBy=d.sort;route(true)}
   else if(d.ft){flip(fav.t,d.ft);store.set('n_fav',fav);route(true)}
@@ -433,7 +438,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('change',e=>{const d=e.target.dataset;
   if('cat' in d)location.hash='#/themes/'+encodeURIComponent(e.target.value);
-  if('cadd' in d&&e.target.value){cmp.push(e.target.value);store.set('n_cmp',cmp);totT=0;route(true)}
+  if('cadd' in d&&e.target.value){const n=e.target.value;if(hidden().includes(n))setHidden(hidden().filter(x=>x!==n));else{cmp.push(n);store.set('n_cmp',cmp)}totT=0;route(true)}
   if('th' in d)location.hash=link(e.target.value);
   if('ck' in d){const k='n_ck_'+new Date().toLocaleDateString('sv'),c=store.get(k,{});c[d.ck]=e.target.checked;store.set(k,c)}
 });
