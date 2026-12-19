@@ -179,16 +179,32 @@ async function load(){
     if(done===Math.ceil(first.length/30)&&first.length){Object.assign(Q,N);hot=null;route(true)}
   }};
   await Promise.all([...Array(6)].map(work));await idx;
+  if(!Object.keys(Q).length&&Object.keys(N).length){Q=N;IDX=X;hot=null;route(true)}   // 처음 열 때는 먼저 보여줌
+  await addNxt(N,tk);
   const ok=Object.keys(N).length;
   if(ok){Q={...Q,...N};IDX={...IDX,...X};stamp=Date.now();store.set('n_quotes',{t:stamp,q:Q,x:IDX})}
   else loadErr='시세를 받지 못했습니다. 잠시 후 다시 눌러주세요.';
-  loading=false;hot=null;TOT={};totT=0;status();route(true);
+  loading=false;hot=null;status();route(true);
   setTimeout(()=>$('#pg').style.width='0',500);
 }
+// NXT 거래까지 합친 거래대금: 많이 거래됐거나 오른 종목(순위에 영향을 주는 종목)만 다시 받아옴
+async function addNxt(N,tk){
+  let c=Object.keys(N).filter(k=>N[k][2]>=100||(N[k][1]>=3&&N[k][2]>=20)).sort((a,b)=>N[b][2]-N[a][2]);
+  const all=c.length;note='거래대금 합치는 중';status();
+  for(let round=0;round<2&&c.length;round++){const miss=[];
+    for(let i=0;i<c.length;i+=40){const part=c.slice(i,i+40);let v={};
+      try{v=(await json('/api/total?codes='+part.join(',')+tk)).values||{}}catch(e){}
+      part.forEach(k=>{if(v[k])N[k]=[N[k][0],N[k][1],Math.max(N[k][2],Math.round(v[k]/1e7)/10),N[k][3],N[k][4]];else miss.push(k)});
+      $('#pg').style.width=Math.min(100,(i+40)/c.length*100)+'%';
+      if(!round&&!i&&miss.length===part.length){note='';noNxt=true;return}}
+    c=miss}
+  note='';noNxt=c.length>all*.2;
+}
+let note='',noNxt=false;
 function status(){
-  $('#rl').disabled=loading;$('#rl').textContent=loading?'불러오는 중':'시세 새로고침';
+  $('#rl').disabled=loading;$('#rl').textContent=loading?(note||'불러오는 중'):'시세 새로고침';
   $('#st').textContent=stamp?new Date(stamp).toLocaleString('ko-KR',{month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})+'에 받은 시세':(loading?'시세를 불러오고 있습니다.':'아직 받은 시세가 없습니다.');
-  $('#er').innerHTML=loadErr?'<p class="msg">'+esc(loadErr)+'</p>':fails?'<p class="msg">'+fails+'개 종목의 시세를 못 받았습니다. 새로고침을 한 번 더 눌러주세요.</p>':'';
+  $('#er').innerHTML=loadErr?'<p class="msg">'+esc(loadErr)+'</p>':fails?'<p class="msg">'+fails+'개 종목의 시세를 못 받았습니다. 새로고침을 한 번 더 눌러주세요.</p>':noNxt?'<p class="msg">NXT 거래대금을 못 받아 한국거래소 금액만 보여줍니다.</p>':'';
 }
 
 // ── 표시 도우미 ──
@@ -229,32 +245,21 @@ function strong(){
   return hot={list,solo,all};
 }
 
-// ── 비교 묶음: 직접 추린 핵심 종목 (증권사 관심종목 기준) ──
-const PICK={
-  '보안':"안랩,엔키화이트햇,윈스테크넷,한국정보통신,엑스게이트,우리넷,드림시큐리티,코위버,지니언스,에스투더블유,아톤,이글루,에스피소프트,한컴위드,라온시큐어,케이사인,아이씨티케이,파수AI,아이티센피엔에스",
-  '로봇':"에이엘로봇,한국피아이엠,마키나락스,삼현,한라캐스트,엔젤로보틱스,티로보틱스,씨메스로보틱스,이랜시스,인탑스,클로봇,빅웨이브로보틱스,레인보우로보틱스,에스피시스템스,에스피지,코스모로보틱스,현대오토에버,휴림로봇"
-};
+// ── 비교: 테마와 종목은 메인과 똑같이 theme-db.json(최종 엑셀) 하나만 사용 ──
 // 비교에서 뺀 테마는 그날만 빠지고 다음 날 다시 나옴
 const today=()=>new Date().toLocaleDateString('sv',{timeZone:'Asia/Seoul'});
 const hidden=()=>{const h=store.get('n_hide',null);return h&&h.d===today()?h.l:[]};
 const setHidden=l=>store.set('n_hide',{d:today(),l});
-let cmp=store.get('n_cmp',[]),TOT={},totT=0,totBusy=false;
-const val=s=>Math.max((q(s)||[0,0,0])[2],TOT[s.code]||0);
+let cmp=store.get('n_cmp',[]);
 function packs(){
   const h=strong(),hid=hidden();if(!h)return [];
-  const by={};stocks.forEach(s=>by[s.name]=s);
-  const hotN=h.list.map(b=>b.t.name),names=[...hotN,...cmp.filter(n=>tId[n]!=null&&!hotN.includes(n))];
-  return names.filter(n=>!hid.includes(n)).map(n=>{const i=hotN.indexOf(n),src=PICK[n]?PICK[n].split(',').map(x=>by[x]).filter(Boolean):themes[tId[n]].m,m=src.filter(q).sort(byRate);
-    return {name:n,rank:i<0?0:i+1,own:i<0,m,u:m.filter(s=>q(s)[1]>0).length,d:m.filter(s=>q(s)[1]<0).length}}).filter(g=>g.m.length);
-}
-async function totals(me){
-  // 거래대금은 PC 화면에서만 보이므로 PC에서만, 테마마다 거래대금이 큰 6개씩 합계를 받아옴
-  if(innerWidth<=560||totBusy||Date.now()-totT<18e4)return;totBusy=true;
-  try{const c=[...new Set(packs().flatMap(g=>[...g.m].sort(byVal).slice(0,6).map(s=>s.code)))],t=(await json('/api/stock?action=token')).token;
-    for(let i=0;i<c.length;i+=20){const d=await json('/api/total?codes='+c.slice(i,i+20).join(',')+'&token='+encodeURIComponent(t||''));
-      Object.entries(d.values||{}).forEach(([k,v])=>TOT[k]=Math.round(v/1e7)/10)}
-  }catch(e){}
-  totT=Date.now();totBusy=false;if(me===seq&&here()[0]==='compare')route(true);
+  const list=h.list.filter(b=>!hid.includes(b.t.name)),own=new Map();
+  // 여러 테마에 속한 종목은 한 곳에만: 메인에 나온 테마가 먼저, 나머지는 순위가 높은 테마
+  list.forEach(b=>b.top.forEach(s=>own.set(s,b.t)));
+  list.forEach(b=>b.t.m.forEach(s=>{if(!own.has(s))own.set(s,b.t)}));
+  const pack=(t,rank,m)=>({name:t.name,rank,m:m.filter(q).sort(byRate),u:m.filter(s=>q(s)&&q(s)[1]>0).length,d:m.filter(s=>q(s)&&q(s)[1]<0).length});
+  return [...list.map(b=>pack(b.t,h.list.indexOf(b)+1,b.t.m.filter(s=>own.get(s)===b.t))),
+    ...cmp.map(n=>themes[tId[n]]).filter(t=>t&&!h.list.some(b=>b.t===t)).map(t=>pack(t,0,t.m))].filter(g=>g.m.length);
 }
 
 // ── 뉴스 ──
@@ -319,7 +324,7 @@ const V={
     const shown=L.map(g=>g.name);
     return '<div class="two">'+L.map(g=>{const m=g.m;
       return '<section class="cp"><button class="rm" data-drop="'+esc(g.name)+'" aria-label="'+esc(g.name)+' 빼기">×</button><a class="h" href="'+link(g.name)+'"><strong>'+(g.rank?'<em>'+g.rank+'</em>':'')+esc(g.name.replace(/\s*\(.*?\)/g,''))+'</strong><span>'+g.m.length+'개 중 <b class="'+(g.u>g.d?'up':'down')+'">'+g.u+'개 상승</b></span></a><div class="ud"><i style="flex:'+g.u+';background:var(--up)"></i><i style="flex:'+(g.m.length-g.u-g.d)+'"></i><i style="flex:'+g.d+';background:var(--down)"></i></div>'+
-        '<div class="sc" tabindex="0" aria-label="'+esc(g.name)+' 종목">'+m.map(s=>'<button class="w" data-news="'+s.code+'"><span>'+esc(s.name)+'</span><b class="'+cls(q(s)[1])+'">'+(q(s)[1]>0?'+':'')+q(s)[1].toFixed(1)+'%</b><i>'+won(val(s))+'</i></button>').join('')+'</div>'+''+'</section>'}).join('')+'</div>'+
+        '<div class="sc" tabindex="0" aria-label="'+esc(g.name)+' 종목">'+m.map(s=>'<button class="w" data-news="'+s.code+'"><span>'+esc(s.name)+'</span><b class="'+cls(q(s)[1])+'">'+(q(s)[1]>0?'+':'')+q(s)[1].toFixed(1)+'%</b><i>'+won(q(s)[2])+'</i></button>').join('')+'</div>'+''+'</section>'}).join('')+'</div>'+
       (hidden().length?'<button class="back" data-back>뺀 테마 '+hidden().length+'개 다시 보기</button>':'')+'<label class="cadd"><select data-cadd aria-label="비교할 테마 추가"><option value="">비교할 테마 추가</option>'+cats.map(c=>'<optgroup label="'+esc(c.name)+'">'+opt(c.ids.map(i=>themes[i].name).filter(n=>!shown.includes(n)))+'</optgroup>').join('')+'</select></label>'+
       '<p class="note">메인의 강한 테마가 순서대로 나옵니다. 종목은 상승률이 높은 순서입니다.</p>';
   },
@@ -369,7 +374,6 @@ function route(keep){
   if(k==='theme'&&themes[tId[a]])themeNews(themes[tId[a]],me);
   if(!k)homeNews(me);
   if(k==='after')after(me);
-  if(k==='compare'&&Object.keys(Q).length)totals(me);
 }
 async function themeNews(t,me){
   const ris=t.m.filter(s=>q(s)&&q(s)[1]>=3&&q(s)[2]>=10).sort((a,b)=>q(b)[1]*Math.sqrt(q(b)[2])-q(a)[1]*Math.sqrt(q(a)[2])).slice(0,3);
@@ -438,7 +442,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('change',e=>{const d=e.target.dataset;
   if('cat' in d)location.hash='#/themes/'+encodeURIComponent(e.target.value);
-  if('cadd' in d&&e.target.value){const n=e.target.value;if(hidden().includes(n))setHidden(hidden().filter(x=>x!==n));else{cmp.push(n);store.set('n_cmp',cmp)}totT=0;route(true)}
+  if('cadd' in d&&e.target.value){const n=e.target.value;if(hidden().includes(n))setHidden(hidden().filter(x=>x!==n));else{cmp.push(n);store.set('n_cmp',cmp)}route(true)}
   if('th' in d)location.hash=link(e.target.value);
   if('ck' in d){const k='n_ck_'+new Date().toLocaleDateString('sv'),c=store.get(k,{});c[d.ck]=e.target.checked;store.set(k,c)}
 });
