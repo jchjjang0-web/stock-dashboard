@@ -177,13 +177,28 @@ async function boot(){
 
 // ── 시세: 30종목씩 묶어서 받아옴 ──
 const json=async u=>{const r=await fetch(u);const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||('오류 '+r.status));return d};
+// 토큰(시세 출입증): 한국투자증권이 1분에 1번만 새로 내주므로, 받은 것을 저장해 두고 다시 씀
+const nap=ms=>new Promise(r=>setTimeout(r,ms)),HR=36e5;
+let tokJob=null;
+const getTok=wait=>tokJob||(tokJob=askTok(wait).finally(()=>{tokJob=null}));
+async function askTok(wait){
+  const c=store.get('n_tok',null),age=c&&c.v?Date.now()-c.t:1/0;
+  if(age<6*HR){if(!wait)return c.v;   // 새로고침 때는 쓸 수 있는지 한 번 확인
+    const ok=await json('/api/info?code=005930&token='+encodeURIComponent(c.v)).then(d=>d.success,()=>false);if(ok)return c.v}
+  let err;
+  for(const ms of wait?[0,30e3,35e3]:[0]){
+    if(ms){note='연결 기다리는 중';status();await nap(ms)}
+    try{const d=await json('/api/stock?action=token');if(d.token){store.set('n_tok',{v:d.token,t:Date.now()});note='';return d.token}}catch(e){err=e}
+    if(age<20*HR){note='';return c.v}
+  }
+  note='';throw err||new Error('토큰 없음')}
 async function load(){
   if(loading)return;loading=true;loadErr='';fails=0;status();
   let first=[];const h=here();
   if(h[0]==='theme'&&tId[h[1]]!=null)first=themes[tId[h[1]]].m.map(s=>s.code);
   const codes=[...new Set([...first,...stocks.map(s=>s.code)])],N={},X={};
   let tk='';
-  try{const d=await json('/api/stock?action=token');if(d.token){tk='&token='+encodeURIComponent(d.token);KT={v:d.token,t:Date.now()}}}
+  try{tk='&token='+encodeURIComponent(await getTok(true))}
   catch(e){loading=false;loadErr='시세 서버에 연결하지 못했습니다. ('+e.message+') 잠시 후 다시 눌러주세요.';status();return}
   const job=[];for(let i=0;i<codes.length;i+=30)job.push({c:codes.slice(i,i+30),n:0});
   const total=job.length;let done=0;
@@ -200,7 +215,7 @@ async function load(){
   await addNxt(N,tk);
   const ok=Object.keys(N).length;
   if(ok){Q={...Q,...N};IDX={...IDX,...X};stamp=Date.now();store.set('n_quotes',{t:stamp,q:Q,x:IDX})}
-  else loadErr='시세를 받지 못했습니다. 잠시 후 다시 눌러주세요.';
+  else{store.set('n_tok',null);loadErr='시세를 받지 못했습니다. 잠시 후 다시 눌러주세요.';}
   loading=false;hot=null;status();route('auto');
   setTimeout(()=>$('#pg').style.width='0',500);
 }
@@ -333,17 +348,30 @@ async function news(query,words){
     return items.filter(n=>{const k=n.title.replace(/[^가-힣A-Za-z0-9]/g,'').slice(0,18);
       if(!/^https?:\/\//.test(n.link)||seen.has(k)||!words.some(w=>n.title.includes(w)))return false;seen.add(k);return true}).slice(0,10);
 }
+// 종목 기사: 이유가 담긴 기사 → 일반 기사 → 가격만 적힌 기사 순서, 같은 묶음 안에서는 최신순
+const WHY=/협력|협업|파트너|동맹|대책|투자 유치|수혜|진출|소식에|때문/,ONLY=/상한가|하한가|급등|급락|강세|약세|상승|하락|주가|마감|거래량|장중|신고가|\d원/;
+const rank=x=>{const why=!DULL.test(x.title)&&(WHY.test(x.title)||KIND.some(([,r])=>r.test(x.title)));return why?(Date.now()-new Date(x.date)<=4*864e5?2:1):DULL.test(x.title)||ONLY.test(x.title)?0:1};
+// 제목을 두 글자씩 잘라 절반 넘게 겹치면 같은 내용으로 봄
+const pairs=(t,name)=>{const f=x=>x.replace(/[^가-힣A-Za-z0-9]/g,''),a=f(t.replace(/\[.*?\]/g,'').split(name).join('').replace(/상한가|급등|강세|상승세|상승|급락|약세|하락세|하락/g,'')),b=a.length>=6?a:f(t);return new Set([...b].slice(1).map((c,i)=>b[i]+c))};
+async function stockNews(name){
+  const [a,b]=await Promise.all([rawNews(name),rawNews(name+' 특징주')]);if(!a&&!b)return null;
+  const links=new Set(),kept=[];
+  [...(a||[]),...(b||[])].filter(x=>{if(!/^https?:\/\//.test(x.link)||links.has(x.link)||!x.title.includes(name))return false;links.add(x.link);return true})
+    .sort((x,y)=>new Date(x.date)-new Date(y.date)).forEach(x=>{const p=pairs(x.title,name),t=+new Date(x.date);
+      if(kept.some(k=>{if(t-k.t>2*864e5)return false;let n=0;p.forEach(c=>{if(k.p.has(c))n++});return n/(p.size+k.p.size-n)>=.5}))return;kept.push({x,p,t,r:rank(x)})});
+  return kept.sort((x,y)=>y.r-x.r||y.t-x.t).slice(0,10).map(k=>k.x)}
+const when=d=>{const x=new Date(d);if(isNaN(x))return '';const o={timeZone:'Asia/Seoul'},ymd=x.toLocaleDateString('sv',o),now=new Date().toLocaleDateString('sv',o);
+  return (ymd===now?'오늘':(ymd.slice(0,4)===now.slice(0,4)?ymd.slice(5):ymd).replace(/-/g,'.')+'.')+' '+x.toLocaleTimeString('en-GB',{...o,hour:'2-digit',minute:'2-digit'})};
 const day=d=>{const x=new Date(d);return isNaN(x)?'':x.toLocaleDateString('ko-KR',{year:'numeric',month:'2-digit',day:'2-digit'}).replace(/ /g,'')};
 const A=(u,c,h)=>'<a href="'+esc(u)+'" target="_blank" rel="noopener" '+(c?'class="'+c+'"':'')+'>'+h+'</a>';
 const nSearch=w=>'https://search.naver.com/search.naver?where=news&sort=1&query='+encodeURIComponent(w);
 // 시가총액·PER: 종목을 누를 때 그 종목만 받고, 10분 동안 다시 씀
-var KT={v:'',t:0};const INF={};
+const INF={};
 async function getInfo(code){
   if(INF[code]&&Date.now()-INF[code].t<6e5)return INF[code];
   for(let i=0;i<2;i++){try{
-    if(!KT.v||Date.now()-KT.t>36e5){const d=await json('/api/stock?action=token');if(!d.token)break;KT={v:d.token,t:Date.now()}}
-    const r=await json('/api/info?code='+code+'&token='+encodeURIComponent(KT.v));if(r.success)return INF[code]={...r,t:Date.now()};
-  }catch(e){}KT={v:'',t:0}}
+    const r=await json('/api/info?code='+code+'&token='+encodeURIComponent(await getTok()));if(r.success)return INF[code]={...r,t:Date.now()};
+  }catch(e){}if(!i)await nap(600)}
   return null}
 async function showInfo(code){const r=await getInfo(code),e=$('#inf');if(!e||e.dataset.c!==code)return;const b=e.querySelectorAll('b');
   b[0].textContent=r?won(r.cap):'-';b[1].textContent=!r?'-':r.loss?'적자':r.per?r.per.toLocaleString('ko-KR',{minimumFractionDigits:1,maximumFractionDigits:1})+'배':'-'}
@@ -351,8 +379,8 @@ async function openStock(code){
   const s=byCode[code];if(!s)return;const d=$('#dg'),u='https://m.stock.naver.com/domestic/stock/'+code;
   d.innerHTML='<div class="sheet"><div class="h"><span>'+esc(s.name)+'</span><button class="x" data-x>닫기</button></div><div class="go">'+A(u+'/total','','차트·시세')+A(u+'/news','','뉴스 전체')+'</div><div class="inf" id="inf" data-c="'+code+'"><span>시가총액<b>…</b></span><span>PER<b>…</b></span></div><div class="lb" style="margin-top:0">관심 탭에 담기</div><div class="chips" style="margin:0 0 14px">'+(tabs.map(t=>'<button class="chip'+(t.c.includes(code)?' on':'')+'" data-fs="'+code+'" data-in="'+t.id+'" aria-pressed="'+t.c.includes(code)+'">'+esc(t.name)+'</button>').join('')||'<button class="chip" data-fs="'+code+'" data-in="">+ 관심 종목</button>')+'</div><div id="sn">뉴스를 찾고 있습니다.</div></div>';
   d.showModal();showInfo(code);
-  const n=await news(s.name,[s.name]);if(!$('#sn')||$('#inf').dataset.c!==code)return;
-  $('#sn').innerHTML=n&&n.length?n.map(x=>A(x.link,'i',esc(x.title)+'<time>'+day(x.date)+'</time>')).join(''):'<p class="note">'+(NOKEY.v?'기사 목록은 네이버 뉴스 키를 연결하면 여기에 나옵니다. 지금은 위의 뉴스 전체를 눌러 확인해주세요.':'최근 기사를 찾지 못했습니다. 위의 뉴스 전체를 눌러 확인해주세요.')+'</p>';
+  const n=await stockNews(s.name);if(!$('#sn')||$('#inf').dataset.c!==code)return;
+  $('#sn').innerHTML=n&&n.length?n.map(x=>A(x.link,'i',esc(x.title)+'<time>'+when(x.date)+'</time>')).join(''):'<p class="note">'+(NOKEY.v?'기사 목록은 네이버 뉴스 키를 연결하면 여기에 나옵니다. 지금은 위의 뉴스 전체를 눌러 확인해주세요.':'최근 기사를 찾지 못했습니다. 위의 뉴스 전체를 눌러 확인해주세요.')+'</p>';
 }
 
 // ── 화면 ──
@@ -481,7 +509,7 @@ function whyBox(r){
   if(!r)return '';
   if(!r.length)return '<div class="why"><div class="k"><b>오른 이유</b></div>이유를 설명하는 기사를 아직 찾지 못했습니다.</div>';
   const d=x=>kday(x.date)===kday(Date.now())?'오늘':day(x.date).slice(5),kinds=[...new Set(r.flatMap(x=>x.kind))].slice(0,3);
-  return '<div class="why"><div class="k"><b>오른 이유</b>'+kinds.map(k=>'<i>'+k+'</i>').join('')+'</div>'+A(r[0].link,'',esc(r[0].title)+' <small>'+d(r[0])+'</small>')+(r[0].desc?'<p>'+esc(r[0].desc)+'</p>':'')+
+  return '<div class="why"><div class="k"><b>오른 이유</b>'+kinds.map(k=>'<i>'+k+'</i>').join('')+'</div>'+A(r[0].link,'',esc(r[0].title)+' <small>'+d(r[0])+'</small>')+
     r.slice(1).map(x=>A(x.link,'m',esc(x.title)+' <small>'+d(x)+'</small>')).join('')+'</div>';
 }
 async function homeNews(me){
@@ -491,7 +519,7 @@ async function homeNews(me){
 }
 async function after(me){
   let o;
-  try{const d=await json('/api/stock?action=after');
+  try{const d=await json('/api/stock?action=after&token='+encodeURIComponent(await getTok().catch(()=>'')));
     o=(d.items||[]).map(x=>{const s=byCode[x.code]||{code:x.code,name:x.name||x.code,t:[]};
       const f=(n,v)=>v?n+' <b class="'+cls(v.rate)+'">'+pct(v.rate)+'</b> ('+v.price.toLocaleString()+'원)':'';
       return stk(s,'<div class="tests"><span>'+[f('NXT',x.nxt),f('시간외 단일가',x.ovtm)].filter(Boolean).join(' · ')+'</span></div>')}).join('')||'<div class="empty">아직 시간외에서 오른 종목이 없습니다. 장이 끝난 뒤에 확인해주세요.</div>'}
