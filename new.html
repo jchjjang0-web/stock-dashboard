@@ -119,6 +119,8 @@ button.chip.on{border-color:var(--acc);color:var(--acc);font-weight:600}
 .mk{display:block;width:100%;background:var(--ink);color:#fff;border-radius:10px;padding:13px;font-weight:600;margin:16px 0 8px}.lk{display:flex;gap:18px;justify-content:center;margin-top:14px;font-size:13.5px;color:var(--sub)}.lk button{padding:8px}
 @media(max-width:700px){.sp{display:block}}
 @media(max-width:560px){.cp.my .h{display:block;position:relative;padding-right:40px}.cp.my .ed{position:absolute;right:0;top:-4px}.cp.one .h{display:flex;padding-right:0}.cp.one .ed{position:static}.cp.one .w{grid-template-columns:minmax(0,1fr) 66px 76px;font-size:15px}.cp.one .w i{display:block}}
+/* 시가총액 · PER */
+.inf{display:flex;flex-wrap:wrap;gap:6px 28px;margin:2px 2px 16px;font-size:15px;font-variant-numeric:tabular-nums}.inf span{color:var(--sub)}.inf b{font-weight:600;color:var(--ink);margin-left:8px}
 /* 아래 메뉴 · 뉴스 창 */
 nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);z-index:20;padding-bottom:env(safe-area-inset-bottom)}
 nav div{max-width:820px;margin:0 auto;display:flex}
@@ -181,7 +183,7 @@ async function load(){
   if(h[0]==='theme'&&tId[h[1]]!=null)first=themes[tId[h[1]]].m.map(s=>s.code);
   const codes=[...new Set([...first,...stocks.map(s=>s.code)])],N={},X={};
   let tk='';
-  try{const d=await json('/api/stock?action=token');if(d.token)tk='&token='+encodeURIComponent(d.token)}
+  try{const d=await json('/api/stock?action=token');if(d.token){tk='&token='+encodeURIComponent(d.token);KT={v:d.token,t:Date.now()}}}
   catch(e){loading=false;loadErr='시세 서버에 연결하지 못했습니다. ('+e.message+') 잠시 후 다시 눌러주세요.';status();return}
   const job=[];for(let i=0;i<codes.length;i+=30)job.push({c:codes.slice(i,i+30),n:0});
   const total=job.length;let done=0;
@@ -226,7 +228,7 @@ function status(){
 // ── 표시 도우미 ──
 const cls=r=>r>0?'up':r<0?'down':'flat';
 const pct=r=>(r>0?'+':'')+r.toFixed(2)+'%';
-const won=v=>v>=10000?(v/10000).toFixed(1)+'조':v>=10?Math.round(v).toLocaleString()+'억':v.toFixed(1)+'억';
+const won=v=>v>=10000?(v/10000).toLocaleString('ko-KR',{minimumFractionDigits:1,maximumFractionDigits:1})+'조':v>=10?Math.round(v).toLocaleString()+'억':v.toFixed(1)+'억';
 const q=s=>Q[s.code];
 const link=n=>'#/theme/'+encodeURIComponent(n);
 const COL=['#31456b','#6b4fc8','#0f7a6c','#a14a1d','#86305f','#2f6ea8','#556b2f','#7a4a2a'];
@@ -334,11 +336,22 @@ async function news(query,words){
 const day=d=>{const x=new Date(d);return isNaN(x)?'':x.toLocaleDateString('ko-KR',{year:'numeric',month:'2-digit',day:'2-digit'}).replace(/ /g,'')};
 const A=(u,c,h)=>'<a href="'+esc(u)+'" target="_blank" rel="noopener" '+(c?'class="'+c+'"':'')+'>'+h+'</a>';
 const nSearch=w=>'https://search.naver.com/search.naver?where=news&sort=1&query='+encodeURIComponent(w);
+// 시가총액·PER: 종목을 누를 때 그 종목만 받고, 10분 동안 다시 씀
+var KT={v:'',t:0};const INF={};
+async function getInfo(code){
+  if(INF[code]&&Date.now()-INF[code].t<6e5)return INF[code];
+  for(let i=0;i<2;i++){try{
+    if(!KT.v||Date.now()-KT.t>36e5){const d=await json('/api/stock?action=token');if(!d.token)break;KT={v:d.token,t:Date.now()}}
+    const r=await json('/api/info?code='+code+'&token='+encodeURIComponent(KT.v));if(r.success)return INF[code]={...r,t:Date.now()};
+  }catch(e){}KT={v:'',t:0}}
+  return null}
+async function showInfo(code){const r=await getInfo(code),e=$('#inf');if(!e||e.dataset.c!==code)return;const b=e.querySelectorAll('b');
+  b[0].textContent=r?won(r.cap):'-';b[1].textContent=!r?'-':r.loss?'적자':r.per?r.per.toLocaleString('ko-KR',{minimumFractionDigits:1,maximumFractionDigits:1})+'배':'-'}
 async function openStock(code){
   const s=byCode[code];if(!s)return;const d=$('#dg'),u='https://m.stock.naver.com/domestic/stock/'+code;
-  d.innerHTML='<div class="sheet"><div class="h"><span>'+esc(s.name)+'</span><button class="x" data-x>닫기</button></div><div class="go">'+A(u+'/total','','차트·시세')+A(u+'/news','','뉴스 전체')+'</div><div class="lb" style="margin-top:0">관심 탭에 담기</div><div class="chips" style="margin:0 0 14px">'+(tabs.map(t=>'<button class="chip'+(t.c.includes(code)?' on':'')+'" data-fs="'+code+'" data-in="'+t.id+'" aria-pressed="'+t.c.includes(code)+'">'+esc(t.name)+'</button>').join('')||'<button class="chip" data-fs="'+code+'" data-in="">+ 관심 종목</button>')+'</div><div id="sn">뉴스를 찾고 있습니다.</div></div>';
-  d.showModal();
-  const n=await news(s.name,[s.name]);if(!$('#sn'))return;
+  d.innerHTML='<div class="sheet"><div class="h"><span>'+esc(s.name)+'</span><button class="x" data-x>닫기</button></div><div class="go">'+A(u+'/total','','차트·시세')+A(u+'/news','','뉴스 전체')+'</div><div class="inf" id="inf" data-c="'+code+'"><span>시가총액<b>…</b></span><span>PER<b>…</b></span></div><div class="lb" style="margin-top:0">관심 탭에 담기</div><div class="chips" style="margin:0 0 14px">'+(tabs.map(t=>'<button class="chip'+(t.c.includes(code)?' on':'')+'" data-fs="'+code+'" data-in="'+t.id+'" aria-pressed="'+t.c.includes(code)+'">'+esc(t.name)+'</button>').join('')||'<button class="chip" data-fs="'+code+'" data-in="">+ 관심 종목</button>')+'</div><div id="sn">뉴스를 찾고 있습니다.</div></div>';
+  d.showModal();showInfo(code);
+  const n=await news(s.name,[s.name]);if(!$('#sn')||$('#inf').dataset.c!==code)return;
   $('#sn').innerHTML=n&&n.length?n.map(x=>A(x.link,'i',esc(x.title)+'<time>'+day(x.date)+'</time>')).join(''):'<p class="note">'+(NOKEY.v?'기사 목록은 네이버 뉴스 키를 연결하면 여기에 나옵니다. 지금은 위의 뉴스 전체를 눌러 확인해주세요.':'최근 기사를 찾지 못했습니다. 위의 뉴스 전체를 눌러 확인해주세요.')+'</p>';
 }
 
