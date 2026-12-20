@@ -8,14 +8,16 @@
 #
 # 기록(record.json): 날마다 기준에 맞은 종목과 다음 날 결과를 쌓습니다.
 # 수급이 좋은 종목과 나쁜 종목을 모두 남겨 나중에 비교할 수 있게 합니다.
-import csv, glob, json, math, os, sys, time, urllib.parse, urllib.request
+# 시간대별 가격: 산 날 저녁(te)과 다음 날(tm)에 몇 시쯤 얼마였는지 산 가격 대비 %로 남깁니다.
+import csv, datetime, glob, json, math, os, sys, time, urllib.parse, urllib.request
 
 SRC = sys.argv[1]                     # 날짜별 시세 csv 폴더
 KQ = sys.argv[2] if len(sys.argv) > 2 else ''
 OUT = 'watch.json'
 REC = 'record.json'
 SITE = os.environ.get('SITE', 'https://stock-dashboard-sigma-khaki.vercel.app')
-BACK = 20                             # 처음 실행할 때 거꾸로 채울 거래일 수
+BACK = 130                            # 거꾸로 채울 거래일 수 (수급은 최근 30일만 받을 수 있음)
+LIMIT = 25 * 60                       # 시간대별 가격을 받는 데 쓸 최대 시간(초). 남은 것은 다음 실행 때 이어서 받음
 
 
 def num(x):
@@ -154,6 +156,48 @@ def get(path):
         return json.load(r)
 
 
+def minutes(items):
+    now = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9)))
+    # 저녁 거래가 끝난 날만, 최근 것부터. 세 번 실패한 것은 그만 시도
+    done = (now - datetime.timedelta(hours=20, minutes=10)).strftime('%Y-%m-%d')
+    todo = [x for x in items if 'nx' in x and 'tm' not in x and x['nd'] <= done and x.get('try', 0) < 3]
+    if not todo:
+        return
+    tok, end, memo, good = urllib.parse.quote(get('/api/stock?action=token')['token']), time.time() + LIMIT, {}, 0
+
+    def day(c, d, start):
+        if (c, d, start) not in memo:
+            memo[c, d, start] = get('/api/day?code=%s&date=%s&from=%s&token=%s' % (c, d.replace('-', ''), start, tok))
+            time.sleep(.1)
+        return memo[c, d, start]
+    miss = 0
+    for n, x in enumerate(todo):
+        if time.time() > end or miss >= 15:          # 계속 실패하면 멈춤
+            print('시간대별 가격은 여기까지. 남은', len(todo) - n, '건은 다음에 이어서 받습니다')
+            break
+        y = x['_']
+        try:
+            m = day(x['c'], x['nd'], '0800')
+            if not m.get('success'):
+                raise ValueError(m.get('reason'))
+            e = day(x['c'], x['d'], '1531')
+            if not e.get('success') and e.get('reason') != '자료 없음':
+                raise ValueError(e.get('reason'))
+
+            def rel(r):
+                return [[z[0]] + [round((v / x['b'] - 1) * 100, 2) for v in z[1:]] for z in r.get('s', [])]
+            y['tm'], y['ht'], y['lt'], y['te'] = rel(m), m['ht'], m['lt'], rel(e)
+            y.pop('try', None)
+            good, miss = good + 1, 0
+        except Exception as err:
+            miss += 1
+            if miss == 1:
+                print('시간대별 가격 실패 예:', x['n'], x['nd'], repr(err)[:120])
+            if isinstance(err, ValueError):
+                y['try'] = y.get('try', 0) + 1
+    print('시간대별 가격', good, '건 받음')
+
+
 def record():
     with open('theme-db.json', encoding='utf-8') as fp:
         db = json.load(fp)
@@ -218,9 +262,10 @@ def record():
                     y = rows[j + 1]
                     b = y['c'] - y['ch']
                     if b > 0 and y['o'] > 0:
+                        x['nd'], x['b'] = dates[j + 1], round(b, 2)
                         x['nx'] = [round((y[z] / b - 1) * 100, 2) for z in 'ohlc']
                 was = keep.get((c, kind), {})
-                for z in ('f', 'o', 'f0', 'o0'):
+                for z in ('f', 'o', 'f0', 'o0', 'te', 'tm', 'ht', 'lt', 'try'):
                     if z in was:
                         x[z] = was[z]
                 found.append(x)
@@ -254,6 +299,10 @@ def record():
             print('수급 조회', len(need), '종목, 실패', bad)
         except Exception as e:
             print('수급을 받지 못했습니다. 다음 실행 때 다시 시도합니다:', type(e).__name__)
+    try:
+        minutes([x for d in sorted(old, reverse=True) for x in [{**y, '_': y, 'd': d} for y in old[d]['x']]])
+    except Exception as e:
+        print('시간대별 가격을 받지 못했습니다. 다음 실행 때 다시 시도합니다:', type(e).__name__)
     res = [old[k] for k in sorted(old)]
     lines = ',\n'.join(json.dumps(d, ensure_ascii=False, separators=(',', ':')) for d in res)
     with open(REC, 'w', encoding='utf-8') as fp:
