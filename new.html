@@ -320,7 +320,7 @@ function picks(h){const vr=new Map(h.all.filter(s=>q(s)[1]>0).sort(byVal).map((s
     if(!(p[0]>m20&&m20>m60&&p[0]>=w[2]&&cap>=2000&&p[2]>=100&&p[1]<29.5))continue;
     const i=h.list.findIndex(b=>s.t.includes(b.t.i)),v=vr.get(s)||0;if(!((i>=0&&i<5)||(v&&v<=5)))continue;
     const r5=(p[0]/a[a.length-6]-1)*100,ca=[];
-    if(r5>=30)ca.push('5일 동안 +'+r5.toFixed(0)+'%');if((same&&w[0]===WT.date)||(p[1]>=5&&p[2]>=w[1]))ca.push('오늘이 기준봉');if(p[0]/m20>=1.3)ca.push('평균 가격보다 많이 높음');const ad=alarm(a,p[0],cap);if(ad)ca.push(ad);
+    if(r5>=30)ca.push('5일 동안 +'+r5.toFixed(0)+'%');if((same&&w[0]===WT.date)||(p[1]>=5&&p[2]>=w[1]))ca.push('오늘이 기준봉');if(p[0]/m20>=1.3)ca.push('20일선에서 많이 멀다');const ad=alarm(a,p[0],cap);if(ad)ca.push(ad);
     out.push({s,p,cap,gd:w[0],ga:w[1],ma:(p[0]/m20-1)*100,i:i<0?99:i,b:h.list[i],v,ca})}
   return out.sort((a,b)=>a.i-b.i||b.p[2]-a.p[2])}
 // 투자경고 예고: 5일 전보다 60% 이상이나 15일 전보다 100% 이상 오르고, 15일 중 가장 높은 종가일 때. 시총 100위 안은 제외
