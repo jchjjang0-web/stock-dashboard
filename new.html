@@ -168,16 +168,21 @@ let fav=store.get('n_fav',{t:[],s:[]});
 let seg='theme',sortBy='rate',hot=null;
 const NOKEY={v:false};
 
+function readDb(x){
+  const d=JSON.parse(x);cats.length=themes.length=stocks.length=0;for(const o of[tId,byCode])for(const k in o)delete o[k];
+  d.cats.forEach(([name,list],c)=>{cats.push({name,ids:list.map(n=>{const i=themes.length;themes.push({i,name:n,c,m:[]});tId[n]=i;return i})})});
+  d.stocks.forEach(([code,name,t,mk])=>{const s={code,name,t,mk};stocks.push(s);byCode[code]=s;t.forEach(i=>themes[i].m.push(s))});
+}
+// 다시 열거나 F5를 누르면 저장해 둔 것으로 바로 그림. 테마표는 뒤에서 조용히 확인하고 바뀌었을 때만 다시 그림
 async function boot(){
-  try{
-    const r=await fetch('theme-db.json');if(!r.ok)throw 0;
-    const d=await r.json();
-    d.cats.forEach(([name,list],c)=>{cats.push({name,ids:list.map(n=>{const i=themes.length;themes.push({i,name:n,c,m:[]});tId[n]=i;return i})})});
-    d.stocks.forEach(([code,name,t,mk])=>{const s={code,name,t,mk};stocks.push(s);byCode[code]=s;t.forEach(i=>themes[i].m.push(s))});
-  }catch(e){$('#er').innerHTML='<p class="msg">테마 데이터(theme-db.json)를 불러오지 못했습니다. 파일이 같이 올라가 있는지 확인해주세요.</p>';return}
   const c=store.get('n_quotes',null);
   if(c&&c.q){Q=c.q;IDX=c.x||{};stamp=c.t}
-  route();
+  let old=store.get('n_db','');
+  if(old)try{readDb(old);last=location.hash;route()}catch(e){old=''}
+  try{
+    const r=await fetch('theme-db.json');if(!r.ok)throw 0;
+    const x=await r.text();if(x!==old){readDb(x);store.set('n_db',x);hot=null;last=location.hash;route('auto')}
+  }catch(e){if(!old){$('#er').innerHTML='<p class="msg">테마 데이터(theme-db.json)를 불러오지 못했습니다. 파일이 같이 올라가 있는지 확인해주세요.</p>';return}}
   if(!stamp)load();else status();   // 시세는 버튼을 눌렀을 때만 받음. 이 기기에서 처음 열 때만 자동
 }
 
@@ -304,9 +309,9 @@ function packs(){
 // ── 종가베팅: 침착해 강의 기준으로 지켜볼 종목 고르기 ──
 // watch.json = {date, kq:[코스닥 20일], s:{코드:[기준봉 날짜, 거래대금(억), 기준봉 가운데 가격, 주식 수, [최근 60일 종가]]}}
 // h:{코드:[주식 수, [최근 20일 종가], [최근 5일 고가], 그 전 최고가]}, dt:[최근 5일 날짜], c100: 시총 100위 금액(억)
-let WT=null,allPk=false,wtJob=false,openPk=false;
+let WT=store.get('n_watch',null),allPk=false,wtJob=false,openPk=false;
 async function loadWatch(){if(wtJob)return;wtJob=true;
-  try{const r=await fetch('watch.json',{cache:'no-cache'});if(!r.ok)throw 0;WT=await r.json()}catch(e){WT={}}
+  try{const r=await fetch('watch.json',{cache:'no-cache'});if(!r.ok)throw 0;const x=await r.json(),same=WT&&WT.s&&JSON.stringify(x)===JSON.stringify(WT);WT=x;store.set('n_watch',x);if(same)return}catch(e){if(WT&&WT.s)return;WT={}}
   if(here()[0]==='close')route(true)}
 // 화면의 시세와 watch.json 의 마지막 날이 같은 날인지
 function sameDay(){if(!WT||!WT.s)return true;
@@ -341,13 +346,13 @@ function retry(h){const same=sameDay(),out=[];
 // 재료: 최근 4일 안에 오른 이유를 말하는 기사가 있어야 살아 있는 것으로 봄. {a:이유 기사, bad:나쁜 기사, no:기사를 못 받음}
 const NS={},BAD=/유상증자|횡령|배임|거래정지|상장폐지|하한가|급락|블록딜|실적 쇼크|어닝쇼크|적자 ?전환|계약 ?해지|임상 ?(실패|중단)|주가조작|압수수색/;
 const fresh=x=>Date.now()-new Date(x.date)<=4*864e5;
-const known=c=>NS[c]&&Date.now()-NS[c].t<6e5;
+const known=c=>NS[c];
 let nsRun=false;
 async function checkNews(list){if(nsRun)return;nsRun=true;const job=list.filter(x=>!known(x.s.code));
   await Promise.all([0,1,2,3].map(async()=>{while(job.length){const s=job.shift().s;let n=null;try{n=await stockNews(s.name)}catch(e){}
     const r=await getFlow(s.code),w=r?r.w.filter(y=>y!=='투자주의'):[];
     NS[s.code]={t:Date.now(),w,fl:r,no:!n,a:n&&n.find(y=>rank(y)===2&&!BAD.test(y.title)),bad:n&&n.find(y=>fresh(y)&&BAD.test(y.title))}}}));
-  nsRun=false;if(here()[0]==='close')route(true)}
+  nsRun=false;saveClose();if(here()[0]==='close')route(true)}
 const sw=v=>(v>0?'+':v<0?'-':'')+won(Math.abs(v));
 const pkCard=x=>'<div class="k4" data-pk="'+x.s.code+'"><button class="t" data-news="'+x.s.code+'"><b>'+esc(x.s.name)+'</b><i class="'+cls(x.p[1])+'">'+(x.p[1]>0?'+':'')+x.p[1].toFixed(1)+'%</i><em>'+x.p[0].toLocaleString()+'원 · 시총 '+won(x.cap)+'</em></button><dl>'+
   '<dt>시황</dt><dd>'+([x.b?esc(x.b.t.name)+' '+(x.i+1)+'위 · '+x.b.n+'개 같이 상승':'',!x.b&&x.v?'거래대금 '+x.v+'위':''].filter(Boolean).join(' · ')||'강한 테마 10위 밖')+'</dd>'+
@@ -358,11 +363,14 @@ const pkCard=x=>'<div class="k4" data-pk="'+x.s.code+'"><button class="t" data-n
   (x.re?'':'<dt>차트</dt><dd>20일선 +'+x.ma.toFixed(0)+'%<span class="hi"></span></dd><dt>기준봉</dt><dd>'+ +x.gd.slice(5,7)+'월 '+ +x.gd.slice(8)+'일 · '+won(x.ga)+'</dd>')+'</dl></div>';
 // 수급·최고가는 화면에 나온 종목만 나중에 채움
 const FL={};
-async function getFlow(c){if(FL[c]&&Date.now()-FL[c].t<3e5)return FL[c];
-  for(let i=0;i<2;i++){try{const r=await json('/api/flow?code='+c+'&token='+encodeURIComponent(await getTok()));if(r.success)return FL[c]={...r,t:Date.now()}}catch(e){}if(!i)await nap(700)}return null}
+async function getFlow(c){if(FL[c])return FL[c];
+  for(let i=0;i<2;i++){try{const r=await json('/api/flow?code='+c+'&token='+encodeURIComponent(await getTok()));if(r.success){FL[c]=r;saveClose();return r}}catch(e){}if(!i)await nap(700)}return null}
 let FU={t:0};   // 외국인 선물. 받지 못하면 칸을 숨김
-async function getFut(){if(Date.now()-FU.t<12e4)return;FU.t=Date.now();
-  try{const r=await json('/api/flow?fut=1&token='+encodeURIComponent(await getTok()));if(!r.success)return;FU.v=r.v;if(here()[0]==='close')route(true)}catch(e){}}
+// 수급·재료·외국인 선물도 새로고침 버튼을 누를 때까지 저장해 둔 것을 씀. 받지 못한 수급은 다시 열 때 한 번 더 받음
+function saveClose(){store.set('n_close',{n:NS,f:FL,u:FU.ok?FU:{t:0}})}
+{const c=store.get('n_close',{});Object.assign(NS,c.n);Object.assign(FL,c.f);if(c.u)FU=c.u}
+async function getFut(){if(FU.ok||Date.now()-FU.t<12e4)return;FU.t=Date.now();
+  try{const r=await json('/api/flow?fut=1&token='+encodeURIComponent(await getTok()));if(!r.success)return;FU.v=r.v;FU.ok=1;saveClose();if(here()[0]==='close')route(true)}catch(e){}}
 let pkRun=0;
 async function fillPicks(){const me=++pkRun;
   for(const e of document.querySelectorAll('[data-pk]')){const c=e.dataset.pk,s=byCode[c];
@@ -411,20 +419,35 @@ function ioSheet(give){const d=$('#dg');
 // ── 뉴스 ──
 const kw=n=>n.replace(/\s*\(.*?\)/g,'').split('/')[0].trim();
 // 오른 이유와 테마 뉴스(keep)는 시세 새로고침을 누를 때까지 저장해 둔 것을 다시 씀. 종목 창의 뉴스는 10분마다 새로 받음
-let nKeep=store.get('n_news',{});
+// 기사 100개를 통째로 저장하면 저장 공간이 넘쳐 저장이 안 되므로, 화면에 쓰는 것만 남김
+const slim=(k,v)=>{const n=k.replace(/ 특징주$/,'');return n===k?v.map(x=>({title:x.title,link:x.link,date:x.date})):
+  v.filter(x=>x.title.includes(n)&&Date.now()-new Date(x.date)<=4*864e5).slice(0,40).map(x=>({...x,desc:(x.desc||'').slice(0,160)}))};
+let nKeep=store.get('n_news',{});for(const k in nKeep)nKeep[k]=slim(k,nKeep[k]);
 const nCache={};
 async function rawNews(query,keep){
   if(NOKEY.v)return null;
   if(keep&&nKeep[query])return nKeep[query];
   const c=nCache[query];if(c&&Date.now()-c.t<6e5)return keep?saveNews(query,c.d):c.d;
-  try{const d=await json('/api/news?q='+encodeURIComponent(query));
+  try{const d=await askNews(query);
     if(!d.success){if(d.reason==='nokey')NOKEY.v=true;return null}
     nCache[query]={t:Date.now(),d:d.items};return keep?saveNews(query,d.items):d.items}
   catch(e){if(/404/.test(e.message))NOKEY.v=true;return null}
 }
-function saveNews(k,v){nKeep[k]=v;store.set('n_news',nKeep);return v}
+// 뉴스는 한 번에 4개씩 함께 받음. 같은 검색어를 이미 받는 중이면 그 결과를 같이 쓰고, 실패하면 한 번만 다시 시도
+const nWait=[],nOn={};let nRun=0;
+function askNews(k){
+  if(nOn[k])return nOn[k];
+  const p=(async()=>{
+    if(nRun>=4)await new Promise(go=>nWait.push(go));else nRun++;
+    try{const u='/api/news?q='+encodeURIComponent(k);let d=await json(u).catch(e=>{if(/404/.test(e.message))throw e;return null});
+      if(!d||(!d.success&&d.reason!=='nokey')){await new Promise(go=>setTimeout(go,700));d=await json(u)}
+      return d}
+    finally{const go=nWait.shift();if(go)go();else nRun--}
+  })();
+  nOn[k]=p;const end=()=>{delete nOn[k]};p.then(end,end);return p}
+function saveNews(k,v){v=nKeep[k]=slim(k,v);store.set('n_news',nKeep);return v}
 // 새로고침 버튼을 누르면 뉴스와 수급도 새로 받도록 저장해 둔 것을 비움
-function freshNews(){for(const o of[nCache,NS,FL])for(const k in o)delete o[k];nKeep={};store.set('n_news',nKeep);FU.t=0}
+function freshNews(){for(const o of[nCache,NS,FL])for(const k in o)delete o[k];nKeep={};store.set('n_news',nKeep);FU.t=FU.ok=0;saveClose();store.set('n_after','')}
 async function news(query,words){
     const items=await rawNews(query,true);if(!items)return null;
     const seen=new Set();
@@ -486,7 +509,7 @@ const V={
     o+='</div><div class="seg">'+[['theme','강한 테마'],['val','거래대금'],['rate','상승률']].map(([k,n])=>'<button data-seg="'+k+'" class="'+(seg===k?'on':'')+'" aria-pressed="'+(seg===k)+'">'+n+'</button>').join('')+'</div>';
     if(!h)return o+wait();
     if(seg!=='theme')return o+'<div class="hot" style="padding-top:1px">'+(seg==='val'?[...h.all].sort(byVal):h.all.filter(s=>q(s)[2]>=10).sort(byRate)).slice(0,30).map(line).join('')+'</div>'+(seg==='rate'?'<p class="note">거래대금 10억 이상인 종목만 보여줍니다.</p>':'');
-    o+=h.list.map((b,i)=>'<section class="hot"><a class="t" href="'+link(b.t.name)+'"><i>'+(i+1)+'</i><strong>'+esc(b.t.name)+'</strong><small>'+b.t.m.length+'개 중 '+b.n+'개가 3% 이상</small></a><span data-hn="'+i+'"></span>'+b.top.map(line).join('')+'</section>').join('')||'<div class="empty">오늘은 함께 오르는 테마가 뚜렷하지 않습니다.</div>';
+    o+=h.list.map((b,i)=>'<section class="hot"><a class="t" href="'+link(b.t.name)+'"><i>'+(i+1)+'</i><strong>'+esc(b.t.name)+'</strong><small>'+b.t.m.length+'개 중 '+b.n+'개가 3% 이상</small></a>'+(NOKEY.v?'':'<div class="why" data-hn="'+i+'"><div class="k"><b>오른 이유</b></div>기사를 찾고 있습니다.</div>')+b.top.map(line).join('')+'</section>').join('')||'<div class="empty">오늘은 함께 오르는 테마가 뚜렷하지 않습니다.</div>';
     if(h.solo.length)o+='<section class="hot"><div class="t"><strong>개별이슈</strong><small>10% 이상 오른 나머지 종목</small></div>'+h.solo.map(line).join('')+'</section>';
     return o+'<p class="note">상승률과 거래대금이 함께 큰 테마부터 보여줍니다. 한 종목은 가장 강한 테마 한 곳에만 나옵니다. 오른 이유는 기사 제목과 내용으로 자동으로 고른 것이라, 중요한 종목은 기사를 직접 확인해주세요.</p>';
   },
@@ -512,7 +535,8 @@ const V={
   },
   close(){
     const h=strong();if(!h)return wait();
-    if(!WT){loadWatch();return '<div class="empty">지켜볼 종목 자료를 받는 중입니다.</div>'}
+    loadWatch();   // 하루 두 번 바뀌는 자료라 뒤에서 확인하고, 바뀌었을 때만 다시 그림
+    if(!WT){return '<div class="empty">지켜볼 종목 자료를 받는 중입니다.</div>'}
     setTimeout(getFut);
     const kq=IDX['1001'],plus=h.all.filter(s=>q(s)[1]>0).length,minus=h.all.filter(s=>q(s)[1]<0).length,up=plus/Math.max(1,plus+minus)*100;
     let low=false;if(kq&&WT.kq&&WT.kq.length>=18){const a=sameDay()?WT.kq:[...WT.kq.slice(-19),kq[0]];low=kq[0]<a.reduce((p,c)=>p+c,0)/a.length}
@@ -586,8 +610,9 @@ const DULL=/\[?(표|부고|인사|포토|사진|게시판)\]|52주 신고가 종
 const kday=d=>new Date(d).toLocaleDateString('sv',{timeZone:'Asia/Seoul'});
 async function reason(t,top){
   const seen=new Set(),out=[];
-  for(const s of top.slice(0,3)){
-    const n=await rawNews(s.name+' 특징주',true);if(!n)return NOKEY.v?null:out;
+  const got=await Promise.all(top.slice(0,3).map(s=>rawNews(s.name+' 특징주',true)));if(NOKEY.v)return null;
+  for(const [i,s] of top.slice(0,3).entries()){
+    const n=got[i];if(!n)continue;
     for(const x of n){
       const age=(Date.now()-new Date(x.date))/864e5;if(!(age<=4)||!x.title.includes(s.name)||DULL.test(x.title)||!/^https?:\/\//.test(x.link))continue;
       const k=x.title.replace(/[^가-힣A-Za-z0-9]/g,'').slice(0,18);if(seen.has(k))continue;seen.add(k);
@@ -609,15 +634,16 @@ function whyBox(r){
 }
 async function homeNews(me){
   const h=strong();if(!h||seg!=='theme')return;
-  for(let i=0;i<h.list.length;i++){const b=h.list[i],r=await reason(b.t,b.top);if(me!==seq||NOKEY.v)return;
-    const e=document.querySelector('[data-hn="'+i+'"]');if(e)e.outerHTML=whyBox(r)}
+  await Promise.all(h.list.map(async(b,i)=>{const r=await reason(b.t,b.top);if(me!==seq)return;
+    const e=document.querySelector('[data-hn="'+i+'"]');if(e)e.outerHTML=whyBox(r)}));
 }
 async function after(me){
-  let o;
-  try{const d=await json('/api/stock?action=after&token='+encodeURIComponent(await getTok().catch(()=>'')));
+  let o=store.get('n_after','');
+  if(!o)try{const d=await json('/api/stock?action=after&token='+encodeURIComponent(await getTok().catch(()=>'')));
     o=(d.items||[]).map(x=>{const s=byCode[x.code]||{code:x.code,name:x.name||x.code,t:[]};
       const f=(n,v)=>v?n+' <b class="'+cls(v.rate)+'">'+pct(v.rate)+'</b> ('+v.price.toLocaleString()+'원)':'';
-      return stk(s,'<div class="tests"><span>'+[f('NXT',x.nxt),f('시간외 단일가',x.ovtm)].filter(Boolean).join(' · ')+'</span></div>')}).join('')||'<div class="empty">아직 시간외에서 오른 종목이 없습니다. 장이 끝난 뒤에 확인해주세요.</div>'}
+      return stk(s,'<div class="tests"><span>'+[f('NXT',x.nxt),f('시간외 단일가',x.ovtm)].filter(Boolean).join(' · ')+'</span></div>')}).join('')||'<div class="empty">아직 시간외에서 오른 종목이 없습니다. 장이 끝난 뒤에 확인해주세요.</div>';
+    if((d.items||[]).length)store.set('n_after',o)}
   catch(e){o='<div class="empty">시간외 시세를 받지 못했습니다. 잠시 후 다시 열어주세요.</div>'}
   if(me===seq&&$('#af'))$('#af').innerHTML=o;
 }
