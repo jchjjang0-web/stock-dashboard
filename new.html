@@ -125,6 +125,14 @@ button.chip.on{border-color:var(--acc);color:var(--acc);font-weight:600}
 .mkt{background:var(--card);border-radius:12px;padding:17px 18px}.mkt strong{display:block;font-size:20px}.mkt .g{color:#167a4a}.mkt .r{color:#b45309}.mkt p{color:var(--sub);font-size:14px;margin-top:3px}.mkt dl{display:flex;gap:10px;margin:14px 0 0;padding-top:13px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}.mkt dl div{flex:1;min-width:0}.mkt dt{font-size:13px;color:var(--sub)}.mkt dd{margin:0;font-size:16.5px;font-weight:700}
 .dn{padding:4px 0;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 .mo{display:block;width:100%;padding:13px;margin-top:9px;font-size:14.5px;font-weight:600;color:var(--acc)}
+/* 신규상장 달력 */
+.cal{background:var(--card);border-radius:12px;padding:14px 16px 8px;margin-top:10px}.cal .m{display:flex;justify-content:space-between;align-items:center;font-size:17px;font-weight:700;margin-bottom:6px}.cal .m button{width:44px;height:44px;font-size:22px;color:var(--sub)}
+.cal .g{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));text-align:center}.cal .wd{font-size:13px;color:var(--sub);padding-bottom:6px}
+.cal .d{border-top:1px solid var(--line);min-height:62px;padding:6px 1px 8px;font-size:14px;font-variant-numeric:tabular-nums}.cal .d b,.cal .d i{display:block;font-size:12px;line-height:1.3;margin-top:3px;letter-spacing:-.5px;font-style:normal}
+.cal .d b{color:var(--acc);font-weight:600}.cal .d b.old{color:var(--sub);font-weight:400}.cal .off{color:#b0b8c5}.cal .now>span{display:inline-block;min-width:24px;border-radius:12px;background:var(--ink);color:#fff}
+.ipo{background:var(--card);border-radius:12px;padding:16px 16px 6px;margin-top:10px}.ipo h2{margin:0 0 8px}.ipo .i{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border-top:1px solid var(--line);padding:11px 0;min-height:46px;font-size:15px;font-variant-numeric:tabular-nums}
+.ipo .i small{flex:none;width:62px;font-size:13px;color:var(--sub)}.ipo .i strong{flex:1;min-width:0;font-weight:600}.ipo .i em{font-style:normal;font-size:14px;color:var(--sub);white-space:nowrap}.ipo .i em b{font-weight:600}
+@media(max-width:560px){.cal{padding:12px 8px 6px}.cal .d b{font-size:11.5px;letter-spacing:-.7px}}
 /* 시가총액 · PER */
 .inf{display:flex;flex-wrap:wrap;gap:6px 28px;margin:2px 2px 16px;font-size:15px;font-variant-numeric:tabular-nums}.inf span{color:var(--sub)}.inf b{font-weight:600;color:var(--ink);margin-left:8px}
 /* 아래 메뉴 · 뉴스 창 */
@@ -447,7 +455,7 @@ function askNews(k){
   nOn[k]=p;const end=()=>{delete nOn[k]};p.then(end,end);return p}
 function saveNews(k,v){v=nKeep[k]=slim(k,v);store.set('n_news',nKeep);return v}
 // 새로고침 버튼을 누르면 뉴스와 수급도 새로 받도록 저장해 둔 것을 비움
-function freshNews(){for(const o of[nCache,NS,FL])for(const k in o)delete o[k];nKeep={};store.set('n_news',nKeep);FU.t=FU.ok=0;saveClose();store.set('n_after','')}
+function freshNews(){for(const o of[nCache,NS,FL])for(const k in o)delete o[k];nKeep={};store.set('n_news',nKeep);FU.t=FU.ok=0;saveClose();store.set('n_after','');for(const k in IPO)IPO[k].t=0;store.set('n_ipo',IPO)}
 async function news(query,words){
     const items=await rawNews(query,true);if(!items)return null;
     const seen=new Set();
@@ -489,6 +497,41 @@ async function openStock(code){
   $('#sn').innerHTML=n&&n.length?n.map(x=>A(x.link,'i',esc(x.title)+'<time>'+when(x.date)+'</time>')).join(''):'<p class="note">'+(NOKEY.v?'기사 목록은 네이버 뉴스 키를 연결하면 여기에 나옵니다. 지금은 위의 뉴스 전체를 눌러 확인해주세요.':'최근 기사를 찾지 못했습니다. 위의 뉴스 전체를 눌러 확인해주세요.')+'</p>';
 }
 
+// ── 신규상장 달력: /api/ipo 에서 달마다 받아 저장해 둠. 6시간이 지났거나 새로고침을 누른 뒤에만 다시 받음 ──
+// 아래는 2026-12-20에 확인한 일정. 증권사 자료에 같은 이름이 있으면 그쪽을 씀
+const IPO0=[['2026-12-11','엔키화이트햇',16500,239.39,'0091L0'],['2026-12-18','다비오',10000,180,'0012G0'],['2026-12-21','인터엑스',8000],['2026-12-22','데스틴파워',6000],['2026-12-23','엠디에스코리아',11500],['2026-12-24','제논',8000]]
+  .map(([date,name,price,first,code])=>({date,name,price,first:first??null,code:code||''}));
+// 장이 쉬는 평일
+const HOL={'2026-12-25':'성탄절','2026-12-31':'휴장','2027-01-01':'새해','2027-02-08':'설날','2027-02-09':'설날','2027-03-01':'삼일절','2027-05-05':'어린이날','2027-05-13':'석가탄신일','2027-08-16':'광복절','2027-09-14':'추석','2027-09-15':'추석','2027-09-16':'추석','2027-10-04':'개천절','2027-10-11':'한글날','2027-12-27':'성탄절','2027-12-31':'휴장'};
+let IPO=store.get('n_ipo',{}),ipoYm='',ipoBusy={};   // IPO['2026-12']={t:받은 시각,l:[종목],e:못 받았는지}
+const ymOf=(ym,n)=>new Date(Date.UTC(+ym.slice(0,4),+ym.slice(5)-1+n,1)).toISOString().slice(0,7);
+async function loadIpo(ym){const c=IPO[ym];
+  if(ipoBusy[ym]||(c&&Date.now()-c.t<(c.e?.05:6)*HR))return;ipoBusy[ym]=true;
+  let d=null;try{const tk=encodeURIComponent(await getTok());for(let i=0;i<2&&!(d&&d.success);i++){if(i)await nap(800);d=await json('/api/ipo?ym='+ym.replace('-','')+'&token='+tk).catch(()=>null)}}catch(e){}
+  const ok=!!(d&&d.success);IPO[ym]={t:Date.now(),l:ok?d.items:c?c.l:[],e:!ok};store.set('n_ipo',IPO);ipoBusy[ym]=false;
+  if(!here()[0]&&seg==='ipo')route('auto')}
+function ipoList(ym){const l=(IPO[ym]||{l:[]}).l,f=n=>n.replace(/\s/g,''),have=new Set(Object.values(IPO).flatMap(x=>x.l).map(x=>f(x.name)));
+  return [...l,...IPO0.filter(x=>x.date.startsWith(ym)&&!have.has(f(x.name)))].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0)}
+function ipoView(){
+  const now=today(),tm=now.slice(0,7);if(!ipoYm)ipoYm=tm;const ym=ipoYm;
+  setTimeout(()=>{for(const m of new Set([ym,tm,ymOf(tm,1),ymOf(tm,-1)]))loadIpo(m)});
+  const by={};ipoList(ym).forEach(x=>(by[x.date]=by[x.date]||[]).push(x));
+  // 첫 주 월요일부터 마지막 주 금요일까지, 토·일은 빼고 그림
+  const d=new Date(ym+'-01T00:00:00Z'),end=ymOf(ym,1);while(d.getUTCDay()%6===0)d.setUTCDate(d.getUTCDate()+1);while(d.getUTCDay()!==1)d.setUTCDate(d.getUTCDate()-1);
+  let g='';
+  for(;d.toISOString().slice(0,7)<end;d.setUTCDate(d.getUTCDate()+3))for(let i=0;i<5;i++,d.setUTCDate(d.getUTCDate()+(i<5?1:0))){
+    const k=d.toISOString().slice(0,10),out=!k.startsWith(ym),h=HOL[k];
+    g+='<div class="d'+(out||h?' off':'')+(k===now?' now':'')+'"><span>'+d.getUTCDate()+'</span>'+(out?'':(h?'<i>'+h+'</i>':'')+(by[k]||[]).map(x=>'<b'+(k<now||x.first!=null?' class="old"':'')+(x.name.length>6?' style="letter-spacing:-1.3px"':'')+'>'+esc(x.name)+'</b>').join(''))+'</div>'}
+  const near=[ymOf(tm,-1),tm,ymOf(tm,1)].flatMap(ipoList),done=x=>x.date<now||x.first!=null;
+  const row=x=>{const t='<small>'+ +x.date.slice(5,7)+'/'+ +x.date.slice(8)+' '+'일월화수목금토'[new Date(x.date+'T00:00:00Z').getUTCDay()]+'</small><strong>'+esc(x.name)+'</strong><em>'+(done(x)?(x.first==null?'첫날 기록 없음':'첫날 <b class="'+cls(x.first)+'">'+pct(x.first)+'</b>'):x.price?'공모가 '+x.price.toLocaleString()+'원':'공모가 미정')+'</em>';
+    return byCode[x.code]?'<button class="i" data-news="'+x.code+'">'+t+'</button>':A(nSearch(x.name),'i',t)};
+  const next=near.filter(x=>!done(x)),past=near.filter(done).reverse().slice(0,10),busy=ipoBusy[tm]||!IPO[tm];
+  return '<section class="cal"><div class="m"><button data-ym="-1" aria-label="앞 달">‹</button><span>'+ +ym.slice(0,4)+'년 '+ +ym.slice(5)+'월</span><button data-ym="1" aria-label="다음 달">›</button></div><div class="g">'+[...'월화수목금'].map(w=>'<div class="wd">'+w+'</div>').join('')+g+'</div></section>'+
+    ([ym,tm].some(m=>IPO[m]&&IPO[m].e)?'<p class="msg">증권사에서 상장 일정을 받지 못해 저장된 일정만 보여줍니다.</p>':'')+
+    '<section class="ipo"><h2>다가오는 상장 <b>'+next.length+'</b></h2>'+(next.map(row).join('')||'<p class="note" style="padding-bottom:12px">'+(busy?'일정을 받는 중입니다.':'정해진 일정이 없습니다.')+'</p>')+'</section>'+
+    (past.length?'<section class="ipo"><h2>최근 상장</h2>'+past.map(row).join('')+'</section>':'')+
+    '<p class="note">첫날은 공모가보다 얼마나 올라 끝났는지입니다. 스팩은 뺐습니다. 상장일은 바뀔 수 있습니다.</p>'}
+
 // ── 화면 ──
 const here=()=>location.hash.replace(/^#\/?/,'').split('/').map(x=>{try{return decodeURIComponent(x)}catch(e){return x}}).reduce((a,x,i)=>{i<2?a.push(x):a[1]+='/'+x;return a},[]);
 const opt=(list,sel)=>list.map(n=>'<option'+(n===sel?' selected':'')+'>'+esc(n)+'</option>').join('');
@@ -506,7 +549,8 @@ const V={
     let o='<div class="idx"><div><span>코스피</span>'+x('0001')+'</div><div><span>코스닥</span>'+x('1001')+'</div>';
     if(h){const u=h.all.filter(s=>q(s)[1]>0).length,lim=h.all.filter(s=>q(s)[1]>=29.5).length;
       o+='<div><span>오른 종목</span><b>'+Math.round(u/h.all.length*100)+'%</b><em class="flat">'+u.toLocaleString()+'개</em></div><div><span>상한가</span><b>'+lim+'개</b><em class="flat">30% 가까이 상승</em></div>'}
-    o+='</div><div class="seg">'+[['theme','강한 테마'],['val','거래대금'],['rate','상승률']].map(([k,n])=>'<button data-seg="'+k+'" class="'+(seg===k?'on':'')+'" aria-pressed="'+(seg===k)+'">'+n+'</button>').join('')+'</div>';
+    o+='</div><div class="seg">'+[['theme','강한 테마'],['val','거래대금'],['rate','상승률'],['ipo','신규상장']].map(([k,n])=>'<button data-seg="'+k+'" class="'+(seg===k?'on':'')+'" aria-pressed="'+(seg===k)+'">'+n+'</button>').join('')+'</div>';
+    if(seg==='ipo')return o+ipoView();
     if(!h)return o+wait();
     if(seg!=='theme')return o+'<div class="hot" style="padding-top:1px">'+(seg==='val'?[...h.all].sort(byVal):h.all.filter(s=>q(s)[2]>=10).sort(byRate)).slice(0,30).map(line).join('')+'</div>'+(seg==='rate'?'<p class="note">거래대금 10억 이상인 종목만 보여줍니다.</p>':'');
     o+=h.list.map((b,i)=>'<section class="hot"><a class="t" href="'+link(b.t.name)+'"><i>'+(i+1)+'</i><strong>'+esc(b.t.name)+'</strong><small>'+b.t.m.length+'개 중 '+b.n+'개가 3% 이상</small></a>'+(NOKEY.v?'':'<div class="why" data-hn="'+i+'"><div class="k"><b>오른 이유</b></div>기사를 찾고 있습니다.</div>')+b.top.map(line).join('')+'</section>').join('')||'<div class="empty">오늘은 함께 오르는 테마가 뚜렷하지 않습니다.</div>';
@@ -650,13 +694,14 @@ async function after(me){
 
 // ── 누르기 ──
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-news],[data-seg],[data-sort],[data-ft],[data-fs],[data-x],[data-drop],[data-back],[data-tab],[data-more],[data-open],[data-new],[data-edit],[data-done],[data-put],[data-mv],[data-del],[data-how],[data-make],[data-give],[data-take],[data-io]');
+  const t=e.target.closest('[data-news],[data-seg],[data-sort],[data-ft],[data-fs],[data-x],[data-drop],[data-back],[data-tab],[data-more],[data-open],[data-new],[data-edit],[data-done],[data-put],[data-mv],[data-del],[data-how],[data-make],[data-give],[data-take],[data-io],[data-ym]');
   if(!t){if(e.target===$('#dg'))$('#dg').close();return}
   const d=t.dataset,flip=(l,x)=>l.includes(x)?l.splice(l.indexOf(x),1):l.push(x);
   if(d.news)openStock(d.news);
   else if(d.drop){if(cmp.includes(d.drop)){cmp=cmp.filter(n=>n!==d.drop);store.set('n_cmp',cmp)}if(strong().list.some(b=>b.t.name===d.drop))setHidden([...hidden(),d.drop]);route(true)}
   else if('back' in d){setHidden([]);route(true)}
-  else if(d.seg){seg=d.seg;route(true)}
+  else if(d.seg){seg=d.seg;ipoYm='';route(true)}
+  else if(d.ym){ipoYm=ymOf(ipoYm,+d.ym);route(true);const b=document.querySelector('[data-ym="'+d.ym+'"]');if(b)b.focus()}
   else if(d.sort){sortBy=d.sort;route(true)}
   else if(d.ft){flip(fav.t,d.ft);store.set('n_fav',fav);route(true)}
   else if(d.fs){let x=tabs.find(y=>y.id===d.in);if(!x){x={id:newId(),name:'관심 종목',c:[]};tabs.push(x);d.in=x.id;t.textContent=x.name}
