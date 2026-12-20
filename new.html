@@ -178,7 +178,7 @@ async function boot(){
   const c=store.get('n_quotes',null);
   if(c&&c.q){Q=c.q;IDX=c.x||{};stamp=c.t}
   route();
-  if(Date.now()-stamp>10*60e3)load();
+  if(!stamp)load();else status();   // 시세는 버튼을 눌렀을 때만 받음. 이 기기에서 처음 열 때만 자동
 }
 
 // ── 시세: 30종목씩 묶어서 받아옴 ──
