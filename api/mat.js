@@ -13,7 +13,11 @@ export default async function handler(req, res) {
   if (!/^20\d\d-\d\d-\d\d$/.test(String(day)) || !groups || typeof groups !== 'object') return res.status(200).json({ success: false, error: '값이 맞지 않습니다' });
   const G = Object.entries(groups).slice(0, 15).map(([l, c]) => [String(l).replace(/[\/<>"]/g, ' ').trim().slice(0, 20), [...new Set([].concat(c).map(String).filter(x => /^[0-9A-Z]{6}$/.test(x)))].slice(0, 60)])
     .filter(([l, c]) => l && c.length);
-  if (!G.length) return res.status(200).json({ success: false, error: '저장할 재료가 없습니다' });
+  // 전체 묶음 기록(작은 재료·혼자 오른 종목 포함). 재료 판단에는 안 쓰고, 맞게 묶였는지 비교할 때만 씀
+  const L = req.body.log && typeof req.body.log === 'object' ? req.body.log : null;
+  const code = x => /^[0-9A-Z]{6}$/.test(String(x));
+  const log = L ? { g: [].concat(L.g || []).slice(0, 30).map(g => [String(g[0]).slice(0, 20), String(g[1] || '').slice(0, 20), g[2] ? 1 : 0, [].concat(g[3] || []).filter(code).slice(0, 80)]), s: [].concat(L.s || []).filter(code).slice(0, 80) } : null;
+  if (!G.length && !log) return res.status(200).json({ success: false, error: '저장할 재료가 없습니다' });
 
   const url = `https://api.github.com/repos/${OWNER}/${REPO}/contents/material.json`;
   const head = { Authorization: `Bearer ${TOKEN}`, Accept: 'application/vnd.github+json' };
@@ -28,7 +32,8 @@ export default async function handler(req, res) {
       const before = JSON.stringify(m);
       for (const k of Object.keys(m.m)) { m.m[k] = m.m[k].filter(([d, , s]) => !(d === day && s === 'a')); if (!m.m[k].length) delete m.m[k]; }
       for (const [l, c] of G) for (const k of c) (m.m[k] = m.m[k] || []).push([day, l, 'a']);
-      if (!m.days.includes(day)) m.days.push(day);
+      if (G.length && !m.days.includes(day)) m.days.push(day);
+      if (log) { m.log = m.log || {}; m.log[day] = log; const k = Object.keys(m.log).sort(); while (k.length > 30) delete m.log[k.shift()]; }
       m.days.sort(); m.upd = m.days[m.days.length - 1];
       if (JSON.stringify(m) === before) return res.status(200).json({ success: true, same: true });
       const p = await fetch(url, {
