@@ -545,7 +545,7 @@ function ipoView(){
 let MAT=store.get('n_mat',null),matJob=false,matRun=false,matOpen={};
 let matSave=store.get('n_matsave',''),matMsg='';   // 마지막으로 GitHub 에 보낸 날짜·내용
 async function loadMat(){if(matJob)return;matJob=true;
-  try{const r=await fetch('material.json',{cache:'no-cache'});if(!r.ok)throw 0;const x=await r.json();if(MAT&&MAT.upd===x.upd&&MAT.n===Object.keys(x.m).length)return;x.n=Object.keys(x.m).length;MAT=x;store.set('n_mat',x)}catch(e){if(MAT)return;MAT={days:[],m:{}}}
+  try{let r=await fetch('https://raw.githubusercontent.com/jchjjang0-web/stock-dashboard/main/material.json?t='+Math.floor(Date.now()/6e4),{cache:'no-cache'}).catch(()=>null);if(!r||!r.ok)r=await fetch('material.json',{cache:'no-cache'});if(!r.ok)throw 0;const tx=await r.text(),x=JSON.parse(tx);delete x.log;if(MAT&&MAT.n===tx.length)return;x.n=tx.length;MAT=x;store.set('n_mat',x)}catch(e){if(MAT)return;MAT={days:[],m:{}}}
   if(!here()[0]&&seg==='mat')route('auto')}
 const mlab=l=>l.split('/').map(x=>x.trim()).filter(x=>x&&!/개별|^실적$/.test(x)).join(' · ').replace(/BIO/g,'바이오');
 const parts=l=>new Set(l.split(' · '));
@@ -554,6 +554,8 @@ const near=(a,b)=>{const p=parts(b);return [...parts(a)].some(x=>p.has(x))};
 function pastOf(code,day){const lim=new Date(Date.parse(day)-30*864e5).toISOString().slice(0,10);
   const a=[...((MAT&&MAT.m[code])||[]).map(([d,l])=>[d,mlab(l)])]
     .filter(([d,l])=>l&&d<day&&d>=lim).sort((x,y)=>x[0]<y[0]?-1:1);return a.length?a[a.length-1][1]:''}
+function pastAll(code,day){const lim=new Date(Date.parse(day)-30*864e5).toISOString().slice(0,10);
+  return ((MAT&&MAT.m[code])||[]).filter(([d])=>d<day&&d>=lim).map(([,l])=>mlab(l)).filter(Boolean)}
 function daysOf(lab,day){const lim=new Date(Date.parse(day)-30*864e5).toISOString().slice(0,10),D=new Set();
   if(MAT)for(const v of Object.values(MAT.m))for(const [d,l] of v)if(d<day&&d>=lim&&mlab(l)&&near(mlab(l),lab))D.add(d);return D.size}
 // 기사 제목·요약에서 낱말 뽑기. 어디에나 나오는 말은 뺌
@@ -585,8 +587,12 @@ function matView(h){
   G.forEach(g=>g.past=lab(g));
   for(let i=G.length-1;i>0;i--){const j=G.findIndex(g=>g.past&&g.past===G[i].past);if(j<i){G[j].m.push(...G[i].m);G.splice(i,1)}}
   // 2) 지난 기록: 남은 종목은 같은 재료 묶음에 붙이고, 그래도 남으면 지난 재료끼리 묶음
-  for(const s of R){if(used.has(s)||!L.get(s))continue;const g=G.find(g=>g.past&&near(g.past,L.get(s)))||G.find(g=>!g.today&&g.name===L.get(s));
+  for(const s of R){if(used.has(s)||!L.get(s))continue;const g=G.find(g=>g.past&&near(g.past,L.get(s)))||G.find(g=>g.past&&pastAll(s.code,day).some(l=>near(g.past,l)))||G.find(g=>!g.today&&g.name===L.get(s));
     if(g){g.m.push(s);used.add(s)}else{const m=R.filter(x=>!used.has(x)&&L.get(x)===L.get(s));if(m.length>=2){m.forEach(x=>used.add(x));G.push({name:L.get(s),m,past:L.get(s)})}}}
+  // 3) 엑셀 테마: 묶음 종목의 60% 이상이 같은 테마(80종목 이하)에 있으면, 남은 종목 중 그 테마 종목을 붙임
+  for(const g of G){const c={};g.m.forEach(s=>s.t.forEach(t=>c[t]=(c[t]||0)+1));
+    const b=Object.entries(c).filter(([t,n])=>n>=Math.max(2,g.m.length*.6)&&themes[t].m.length<=80).sort((x,y)=>y[1]-x[1])[0];
+    if(b)for(const s of R)if(!used.has(s)&&s.t.includes(+b[0])){g.m.push(s);used.add(s)}}
   G.forEach(g=>{g.m.sort((a,b)=>q(b)[1]-q(a)[1]);g.v=g.m.slice().sort((a,b)=>P(b)-P(a)).slice(0,5).reduce((x,s)=>x+P(s),0);
     const k=g.m.slice().sort((a,b)=>P(b)-P(a));g.a=(g.w&&k.map(s=>AR.get(s)).find(x=>x&&mtoks(x,'').has(g.w)))||k.map(s=>AR.get(s)).find(Boolean)});
   G.sort((a,b)=>b.v-a.v);
@@ -595,7 +601,8 @@ function matView(h){
   G.forEach(g=>g.big=big(g));
   const st=new Date(stamp+9*HR).toISOString().slice(11,16);
   if(st>='15:30'&&new Date(day).getUTCDay()%6){const o={};G.filter(g=>g.big).forEach(g=>{const l=g.past||g.name;o[l]=[...new Set([...(o[l]||[]),...g.m.map(s=>s.code)])]});
-    const key=day+JSON.stringify(o);if(Object.keys(o).length&&key!==matSave)setTimeout(()=>saveMat(day,o,key))}
+    const log={g:G.map(g=>[g.past||g.name,g.w||'',g.big?1:0,g.m.map(s=>s.code)]),s:R.filter(s=>!used.has(s)).map(s=>s.code)};
+    const key=day+JSON.stringify(o)+G.map(g=>g.past||g.name).join();if((Object.keys(o).length||G.length)&&key!==matSave)setTimeout(()=>saveMat(day,o,key,log))}
   const solo=R.filter(s=>!used.has(s)&&q(s)[1]>=10).slice(0,10);
   const d=x=>kday(x.date)===kday(Date.now())?'오늘':day_(x.date);
   const card=(g,i)=>{const n=g.past?daysOf(g.past,day):0,nw=g.today&&!g.past,more=g.m.length>5&&!matOpen[g.name];
@@ -608,10 +615,10 @@ function matView(h){
     (matMsg?'<p class="note">'+esc(matMsg)+'</p>':'')+'<p class="note">5% 넘게 오르고 거래대금 30억 이상인 종목을 묶었습니다. 오늘 기사에 같은 말이 나오는 종목끼리 묶고, 나머지는 지난 기록에서 같은 재료로 묶였던 종목에 붙입니다. '+'작은 재료(3종목 미만, 10% 이상 종목 없음, 거래대금 300억 미만)는 기록에 남기지 않습니다. 자동으로 묶은 것이라 틀릴 수 있으니 기사를 직접 확인해주세요.</p>'+(NOKEY.v?'<p class="note">뉴스 키가 없어 지난 기록으로만 묶었습니다.</p>':'')}
 const day_=d=>day(d).slice(5);
 let matPost='';
-async function saveMat(day,o,key){if(matPost===key)return;matPost=key;
-  try{const r=await fetch('/api/mat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({day,groups:o})}).then(r=>r.json());
+async function saveMat(day,o,key,log){if(matPost===key)return;matPost=key;
+  try{const r=await fetch('/api/mat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({day,groups:o,log})}).then(r=>r.json());
     if(!r.success)throw new Error(r.error||'저장 실패');
-    matSave=key;store.set('n_matsave',key);matMsg=+day.slice(5,7)+'월 '+ +day.slice(8)+'일 주요 재료를 기록에 남겼습니다. PC와 휴대폰이 같이 씁니다.';
+    matSave=key;store.set('n_matsave',key);matMsg=Object.keys(o).length?+day.slice(5,7)+'월 '+ +day.slice(8)+'일 주요 재료를 기록에 남겼습니다. PC와 휴대폰이 같이 씁니다.':'';
     // 이 기기에 받아 둔 기록에도 바로 넣음
     for(const k in MAT.m)MAT.m[k]=MAT.m[k].filter(e=>!(e[0]===day&&e[2]==='a'));for(const [l,c] of Object.entries(o))for(const k of c)(MAT.m[k]=MAT.m[k]||[]).push([day,l,'a']);store.set('n_mat',MAT)}
   catch(e){matPost='';matMsg='오늘 재료를 기록에 남기지 못했습니다. ('+e.message+')'}
