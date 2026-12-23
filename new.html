@@ -186,7 +186,11 @@ function readDb(x){
   const d=JSON.parse(x);cats.length=themes.length=stocks.length=0;for(const o of[tId,byCode])for(const k in o)delete o[k];
   d.cats.forEach(([name,list],c)=>{cats.push({name,ids:list.map(n=>{const i=themes.length;themes.push({i,name:n,c,m:[]});tId[n]=i;return i})})});
   d.stocks.forEach(([code,name,t,mk])=>{const s={code,name,t,mk};stocks.push(s);byCode[code]=s;t.forEach(i=>themes[i].m.push(s))});
+  addIpo();
 }
+// 테마표에 아직 없는 신규상장 종목(상장 120일 이내)도 시세를 받도록 목록에 넣음
+function addIpo(){if(typeof IPO==='undefined')return;const now=today(),lo=new Date(Date.parse(now)-120*864e5).toISOString().slice(0,10);
+  Object.values(IPO).flatMap(o=>o.l||[]).forEach(x=>{if(x.code&&/^[0-9A-Z]{6}$/.test(x.code)&&x.date<=now&&x.date>=lo&&!byCode[x.code]){const s={code:x.code,name:x.name,t:[],mk:'',ipo:x.date};stocks.push(s);byCode[x.code]=s}})}
 // 다시 열거나 F5를 누르면 저장해 둔 것으로 바로 그림. 테마표는 뒤에서 조용히 확인하고 바뀌었을 때만 다시 그림
 async function boot(){
   const c=store.get('n_quotes',null);
@@ -221,10 +225,11 @@ async function load(){
   if(loading)return;loading=true;loadErr='';fails=0;status();
   let first=[];const h=here();
   if(h[0]==='theme'&&tId[h[1]]!=null)first=themes[tId[h[1]]].m.map(s=>s.code);
-  const codes=[...new Set([...first,...stocks.map(s=>s.code)])],N={},X={};
   let tk='';
   try{tk='&token='+encodeURIComponent(await getTok(true))}
   catch(e){loading=false;loadErr='시세 서버에 연결하지 못했습니다. ('+e.message+') 잠시 후 다시 눌러주세요.';status();return}
+  {const tm=today().slice(0,7);await Promise.all([tm,ymOf(tm,-1)].map(m=>loadIpo(m).catch(()=>{})));addIpo()}
+  const codes=[...new Set([...first,...stocks.map(s=>s.code)])],N={},X={};
   const job=[];for(let i=0;i<codes.length;i+=30)job.push({c:codes.slice(i,i+30),n:0});
   const total=job.length;let done=0;
   const idx=Promise.all([['0001','코스피'],['1001','코스닥']].map(([c])=>json('/api/stock?type=index&code='+c+tk).then(d=>{if(d.price)X[c]=[d.price,d.rate]}).catch(()=>{})));
@@ -590,9 +595,19 @@ function matView(h){
   for(const s of R){if(used.has(s)||!L.get(s))continue;const g=G.find(g=>g.past&&near(g.past,L.get(s)))||G.find(g=>g.past&&pastAll(s.code,day).some(l=>near(g.past,l)))||G.find(g=>!g.today&&g.name===L.get(s));
     if(g){g.m.push(s);used.add(s)}else{const m=R.filter(x=>!used.has(x)&&L.get(x)===L.get(s));if(m.length>=2){m.forEach(x=>used.add(x));G.push({name:L.get(s),m,past:L.get(s)})}}}
   // 3) 엑셀 테마: 묶음 종목의 60% 이상이 같은 테마(80종목 이하)에 있으면, 남은 종목 중 그 테마 종목을 붙임
+  //    한 종목이 여러 묶음에 맞으면 오늘 기사에 그 묶음 낱말이 있는 쪽, 없으면 테마가 더 작은(더 좁은) 쪽에 붙임
+  const weak=new Set(),gt=new Map();
   for(const g of G){const c={};g.m.forEach(s=>s.t.forEach(t=>c[t]=(c[t]||0)+1));
-    const b=Object.entries(c).filter(([t,n])=>n>=Math.max(2,g.m.length*.6)&&themes[t].m.length<=80).sort((x,y)=>y[1]-x[1])[0];
-    if(b)for(const s of R)if(!used.has(s)&&s.t.includes(+b[0])){g.m.push(s);used.add(s)}}
+    const b=Object.entries(c).filter(([t,n])=>n>=Math.max(2,g.m.length*.6)&&themes[t].m.length<=80).sort((x,y)=>y[1]-x[1]||themes[x[0]].m.length-themes[y[0]].m.length)[0];if(b)gt.set(g,+b[0])}
+  for(const s of R){if(used.has(s))continue;const c=G.filter(g=>gt.has(g)&&s.t.includes(gt.get(g)));if(!c.length)continue;
+    const g=c.find(g=>g.w&&T.get(s).has(g.w))||c.sort((x,y)=>themes[gt.get(x)].m.length-themes[gt.get(y)].m.length)[0];g.m.push(s);used.add(s);if(!(g.w&&T.get(s).has(g.w)))weak.add(s)}
+  // 4) 남은 종목끼리: 좁은 엑셀 테마(40종목 이하)에 오른 종목이 3개 이상이고 그중 2개 이상이 아직 안 묶였으면 새 묶음
+  //    3)에서 테마만 보고 약하게 붙였던 종목도 이쪽 테마에 들어 있으면 옮겨 옴
+  for(;;){const free=R.filter(s=>!used.has(s)||weak.has(s)),c={};free.forEach(s=>s.t.forEach(t=>{if(themes[t].m.length<=40)(c[t]=c[t]||[]).push(s)}));
+    const b=Object.entries(c).filter(([,m])=>m.length>=3&&m.filter(s=>!used.has(s)).length>=2).sort((x,y)=>y[1].length-x[1].length||themes[x[0]].m.length-themes[y[0]].m.length)[0];if(!b)break;
+    const m=b[1];m.forEach(s=>{const o=G.find(g=>g.m.includes(s));if(o&&o.m.length>3)o.m.splice(o.m.indexOf(s),1);else if(o)return;used.add(s);weak.delete(s)});
+    const mm=m.filter(s=>!G.some(g=>g.m.includes(s)));if(mm.length<2){mm.forEach(s=>used.delete(s));break}
+    const g={name:themes[b[0]].name,m:mm,x:1};g.past=lab(g);G.push(g)}
   G.forEach(g=>{g.m.sort((a,b)=>q(b)[1]-q(a)[1]);g.v=g.m.slice().sort((a,b)=>P(b)-P(a)).slice(0,5).reduce((x,s)=>x+P(s),0);
     const k=g.m.slice().sort((a,b)=>P(b)-P(a));g.a=(g.w&&k.map(s=>AR.get(s)).find(x=>x&&mtoks(x,'').has(g.w)))||k.map(s=>AR.get(s)).find(Boolean)});
   G.sort((a,b)=>b.v-a.v);
@@ -606,7 +621,7 @@ function matView(h){
   const solo=R.filter(s=>!used.has(s)&&q(s)[1]>=10).slice(0,10);
   const d=x=>kday(x.date)===kday(Date.now())?'오늘':day_(x.date);
   const card=(g,i)=>{const n=g.past?daysOf(g.past,day):0,nw=g.today&&!g.past,more=g.m.length>5&&!matOpen[g.name];
-    return '<section class="hot"><div class="t"><i>'+(i+1)+'</i><strong>'+esc(g.past||g.name)+(g.big?'':'<span style="font-weight:400;color:var(--sub);font-size:13px"> · 작은 재료</span>')+'</strong><em class="bd'+(nw?' nw':'')+'">'+(nw?'오늘 새로 나온 재료':n?'최근 30일 중 '+n+'일':'이어지는 재료')+'</em></div>'+
+    return '<section class="hot"><div class="t"><i>'+(i+1)+'</i><strong>'+esc(g.past||g.name)+(g.big?'':'<span style="font-weight:400;color:var(--sub);font-size:13px"> · 작은 재료</span>')+'</strong><em class="bd'+(nw?' nw':'')+'">'+(nw?'오늘 새로 나온 재료':n?'최근 30일 중 '+n+'일':g.x?'같은 테마끼리 묶음':'이어지는 재료')+'</em></div>'+
       (g.a?'<div class="why"><div class="k"><b>오른 이유</b>'+(g.w&&g.w!==g.past?'<i>'+esc(g.w)+'</i>':'')+'</div>'+A(g.a.link,'',esc(g.a.title)+' <small>'+d(g.a)+'</small>')+'</div>':'')+
       (more?g.m.slice(0,5):g.m).map(line).join('')+(g.m.length>5?'<button class="mx" data-mx="'+esc(g.name)+'">'+(more?(g.m.length-5)+'개 더 보기':'접기')+'</button>':'')+'</section>'};
   const one=s=>{const p=q(s),a=AR.get(s);return '<button class="ln" data-news="'+s.code+'"><span>'+esc(s.name)+(a?'<small>'+esc(a.title.replace(/\[.*?\]\s*/g,'').replace(s.name,'').replace(/^[\s,·…]+/,''))+'</small>':'')+'</span><span class="'+cls(p[1])+'">'+pct(p[1])+'</span><span class="v">'+won(p[2])+'</span></button>'};
