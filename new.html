@@ -590,7 +590,7 @@ function matView(h){
     const b=[...c].filter(([,n])=>n>=3).sort((x,y)=>y[1]-x[1]||y[0].length-x[0].length)[0];if(!b)break;
     const m=R.filter(s=>!used.has(s)&&T.get(s).has(b[0]));if(m.filter(s=>TT.get(s).has(b[0])).length<2){ban.add(b[0]);continue}m.forEach(s=>used.add(s));G.push({name:b[0],w:b[0],m,today:true})}
   G.forEach(g=>g.past=lab(g));
-  for(let i=G.length-1;i>0;i--){const j=G.findIndex(g=>g.past&&g.past===G[i].past);if(j<i){G[j].m.push(...G[i].m);G.splice(i,1)}}
+  for(let i=G.length-1;i>0;i--){const j=G.findIndex(g=>g.past&&g.past===G[i].past);if(j>=0&&j<i){G[j].m.push(...G[i].m);G.splice(i,1)}}
   // 2) 지난 기록: 남은 종목은 같은 재료 묶음에 붙이고, 그래도 남으면 지난 재료끼리 묶음
   for(const s of R){if(used.has(s)||!L.get(s))continue;const g=G.find(g=>g.past&&near(g.past,L.get(s)))||G.find(g=>g.past&&pastAll(s.code,day).some(l=>near(g.past,l)))||G.find(g=>!g.today&&g.name===L.get(s));
     if(g){g.m.push(s);used.add(s)}else{const m=R.filter(x=>!used.has(x)&&L.get(x)===L.get(s));if(m.length>=2){m.forEach(x=>used.add(x));G.push({name:L.get(s),m,past:L.get(s)})}}}
@@ -601,13 +601,17 @@ function matView(h){
     const b=Object.entries(c).filter(([t,n])=>n>=Math.max(2,g.m.length*.6)&&themes[t].m.length<=80).sort((x,y)=>y[1]-x[1]||themes[x[0]].m.length-themes[y[0]].m.length)[0];if(b)gt.set(g,+b[0])}
   for(const s of R){if(used.has(s))continue;const c=G.filter(g=>gt.has(g)&&s.t.includes(gt.get(g)));if(!c.length)continue;
     const g=c.find(g=>g.w&&T.get(s).has(g.w))||c.sort((x,y)=>themes[gt.get(x)].m.length-themes[gt.get(y)].m.length)[0];g.m.push(s);used.add(s);if(!(g.w&&T.get(s).has(g.w)))weak.add(s)}
-  // 4) 남은 종목끼리: 좁은 엑셀 테마(40종목 이하)에 오른 종목이 3개 이상이고 그중 2개 이상이 아직 안 묶였으면 새 묶음
-  //    3)에서 테마만 보고 약하게 붙였던 종목도 이쪽 테마에 들어 있으면 옮겨 옴
-  for(;;){const free=R.filter(s=>!used.has(s)||weak.has(s)),c={};free.forEach(s=>s.t.forEach(t=>{if(themes[t].m.length<=40)(c[t]=c[t]||[]).push(s)}));
-    const b=Object.entries(c).filter(([,m])=>m.length>=3&&m.filter(s=>!used.has(s)).length>=2).sort((x,y)=>y[1].length-x[1].length||themes[x[0]].m.length-themes[y[0]].m.length)[0];if(!b)break;
-    const m=b[1];m.forEach(s=>{const o=G.find(g=>g.m.includes(s));if(o&&o.m.length>3)o.m.splice(o.m.indexOf(s),1);else if(o)return;used.add(s);weak.delete(s)});
-    const mm=m.filter(s=>!G.some(g=>g.m.includes(s)));if(mm.length<2){mm.forEach(s=>used.delete(s));break}
+  // 4) 남은 종목끼리: 좁은 엑셀 테마(40종목 이하)에 오늘 오른 종목이 3개 이상(다른 묶음에 들어간 종목도 셈)이고
+  //    그중 2개 이상이 아직 안 묶였으면 새 묶음. 3)에서 테마만 보고 약하게 붙였던 종목은 옮겨 옴.
+  //    그다음 남은 종목 중 기사 제목에 이 묶음과 같은 낱말이 있는 종목도 붙임 (예: 공공기관 '지방 이전')
+  for(;;){const c={};R.forEach(s=>s.t.forEach(t=>{if(themes[t].m.length<=40)(c[t]=c[t]||[]).push(s)}));
+    const ok=s=>!used.has(s)||weak.has(s);
+    const b=Object.entries(c).filter(([,m])=>m.length>=3&&m.filter(s=>!used.has(s)).length>=2).sort((x,y)=>y[1].filter(ok).length-x[1].filter(ok).length||y[1].length-x[1].length||themes[x[0]].m.length-themes[y[0]].m.length)[0];if(!b)break;
+    const mm=b[1].filter(ok);mm.forEach(s=>{const o=G.find(g=>g.m.includes(s));if(o)o.m.splice(o.m.indexOf(s),1);used.add(s);weak.delete(s)});
+    const w=new Map();mm.forEach(s=>TT.get(s).forEach(x=>w.set(x,(w.get(x)||0)+1)));
+    R.filter(s=>!used.has(s)&&[...TT.get(s)].some(x=>w.has(x)&&x.length>=2&&!ban.has(x))).forEach(s=>{mm.push(s);used.add(s)});
     const g={name:themes[b[0]].name,m:mm,x:1};g.past=lab(g);G.push(g)}
+  for(let i=G.length-1;i>=0;i--)if(!G[i].m.length)G.splice(i,1);
   G.forEach(g=>{g.m.sort((a,b)=>q(b)[1]-q(a)[1]);g.v=g.m.slice().sort((a,b)=>P(b)-P(a)).slice(0,5).reduce((x,s)=>x+P(s),0);
     const k=g.m.slice().sort((a,b)=>P(b)-P(a));g.a=(g.w&&k.map(s=>AR.get(s)).find(x=>x&&mtoks(x,'').has(g.w)))||k.map(s=>AR.get(s)).find(Boolean)});
   G.sort((a,b)=>b.v-a.v);
