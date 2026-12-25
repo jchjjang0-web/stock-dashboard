@@ -784,7 +784,7 @@ function tWords(t){if(TW[t.i])return TW[t.i];const S=new Set(t.m);
 function lWords(l){const p=(l||'').split(/[·\/,]/).map(x=>x.trim()).filter(x=>x.length>=2),W=new Set(p);
   themes.forEach(t=>{if(p.some(x=>t.name.includes(x)))tWords(t).forEach(w=>W.add(w))});return W}
 const hasW=(x,W)=>{const a=x.title+' '+(x.desc||'');for(const w of W)if(a.includes(w))return true;return false};
-// 그 종목이 속한 다른 테마 낱말만 나오는 기사(예: 우주 카드에서 아주IB투자의 '야놀자' 기사)는 이유에서 밀어냄
+// 그 종목이 속한 다른 테마 낱말만 나오는 기사(예: 우주 카드에서 아주IB투자의 '야놀자' 기사)는 이 카드의 이유로 쓰지 않음
 const otherW=(x,s,W)=>s.t&&s.t.some(i=>{const t=themes[i];return tw(t.name).some(w=>!W.has(w)&&w.length>=2&&x.title.includes(w))});
 async function reason(t,top){
   const seen=new Set(),out=[],W=tWords(t);
@@ -792,10 +792,10 @@ async function reason(t,top){
   for(const [i,s] of top.slice(0,3).entries()){
     const n=got[i];if(!n)continue;
     for(const x of n){
-      const age=(Date.now()-new Date(x.date))/864e5;if(!(age<=4)||!x.title.includes(s.name)||DULL.test(x.title)||noisy(x,s.name)||!/^https?:\/\//.test(x.link))continue;
+      const age=(Date.now()-new Date(x.date))/864e5;if(!(age<=4)||!x.title.includes(s.name)||DULL.test(x.title)||noisy(x,s.name)||(otherW(x,s,W)&&!hasW(x,W))||!/^https?:\/\//.test(x.link))continue;
       const k=x.title.replace(/[^가-힣A-Za-z0-9]/g,'').slice(0,18);if(seen.has(k))continue;seen.add(k);
       const all=x.title+' '+x.desc,kt=KIND.filter(([,r])=>r.test(x.title)).map(a=>a[0]),kind=kt.length?kt:KIND.filter(([n,r])=>n!=='사건·사고'&&r.test(all)).map(a=>a[0]);
-      let v=(/특징주/.test(x.title)?4:0)+(/급등|강세|상한가|上|↑|신고가|들썩|껑충|뛰/.test(x.title)?3:0)+(/소식에|기대|영향|힘입어|부각|수혜|전망에|때문/.test(all)?3:0)+(kind.length?2:0)+(PRESS.test(x.src)?1:0)+(hasW(x,W)?4:otherW(x,s,W)?-4:0)-Math.floor(age)*2-(/급락|약세|하락|↓|하한가/.test(x.title)?7:0);
+      let v=(/특징주/.test(x.title)?4:0)+(/급등|강세|상한가|上|↑|신고가|들썩|껑충|뛰/.test(x.title)?3:0)+(/소식에|기대|영향|힘입어|부각|수혜|전망에|때문/.test(all)?3:0)+(kind.length?2:0)+(PRESS.test(x.src)?1:0)+(hasW(x,W)?4:0)-Math.floor(age)*2-(/급락|약세|하락|↓|하한가/.test(x.title)?7:0);
       out.push({...x,s,kind,v});
     }
   }
