@@ -570,7 +570,7 @@ const MSTOP=new Set(('특징주 급등 강세 상승 상승세 상한가 주가 
 function mtoks(x,name){const t=(x.title+' '+(x.desc||'')).replace(/<[^>]*>|\[.*?\]/g,' ').split(name).join(' ').replace(/[^가-힣A-Za-z0-9]/g,' ');
   return new Set(t.split(/\s+/).map(w=>w.replace(/(으로|에서|까지|부터|에게|에는|에도|이다|에|의|를|을|이|가|은|는|로|과|와|도|株|주)$/,'')).filter(w=>w.length>=2&&!/^\d/.test(w)&&!MSTOP.has(w)&&!MSTOP.has(w.toUpperCase())))}
 const mday=d=>Date.now()-new Date(d)<=1.6*864e5;   // 오늘의 재료는 최근 이틀 안 기사로만 판단
-const mnews=s=>(nKeep[s.name+' 특징주']||[]).filter(x=>x.title.includes(s.name)&&!DULL.test(x.title)&&/^https?:\/\//.test(x.link));
+const mnews=s=>(nKeep[s.name+' 특징주']||[]).filter(x=>x.title.includes(s.name)&&!DULL.test(x.title)&&!noisy(x,s.name)&&/^https?:\/\//.test(x.link));
 async function fillMat(list){if(matRun)return;matRun=true;let n=0;
   await Promise.all(list.map(s=>rawNews(s.name+' 특징주',true).then(()=>{n++;const e=$('#mp');if(e)e.textContent=n+' / '+list.length})));
   matRun=false;if(!here()[0]&&seg==='mat')route('auto')}
@@ -583,7 +583,7 @@ function matView(h){
   if(need.length){setTimeout(()=>fillMat(need));return '<div class="empty">오른 종목 '+R.length+'개의 기사를 확인하고 있습니다.<br><span id="mp">0 / '+need.length+'</span></div>'}
   // 종목마다 오늘 기사 낱말과 지난 재료
   const T=new Map(),TT=new Map(),AR=new Map(),L=new Map(),ban=new Set();
-  for(const s of R){const n=mnews(s),now=n.filter(x=>mday(x.date)).slice(0,3);T.set(s,new Set(now.flatMap(x=>[...mtoks(x,s.name)])));TT.set(s,new Set(now.flatMap(x=>[...mtoks({title:x.title},s.name)])));AR.set(s,now[0]||n.find(x=>Date.now()-new Date(x.date)<=4*864e5));L.set(s,pastOf(s.code,day))}
+  for(const s of R){const n=mnews(s),now=n.filter(x=>mday(x.date)).slice(0,3);T.set(s,new Set(now.flatMap(x=>[...mtoks(x,s.name)])));TT.set(s,new Set(now.flatMap(x=>[...mtoks({title:x.title},s.name)])));AR.set(s,now.find(x=>/특징주|소식에|기대|영향|힘입어|부각|수혜|전망|때문|수주|계약/.test(x.title))||now[0]||n.find(x=>Date.now()-new Date(x.date)<=4*864e5));L.set(s,pastOf(s.code,day))}
   const G=[],used=new Set(),lab=g=>{const c={};g.m.forEach(s=>{const l=L.get(s);if(l)parts(l).forEach(p=>c[p]=(c[p]||0)+1)});const b=Object.entries(c).sort((x,y)=>y[1]-x[1])[0];return b&&b[1]>=Math.max(2,g.m.length/4)?b[0]:''};
   // 1) 오늘 기사: 같은 낱말이 3종목 이상에 나오면 한 묶음
   for(;;){const c=new Map();R.filter(s=>!used.has(s)).forEach(s=>T.get(s).forEach(w=>{if(!ban.has(w))c.set(w,(c.get(w)||0)+1)}));
@@ -613,13 +613,18 @@ function matView(h){
     const g={name:themes[b[0]].name,m:mm,x:1};g.past=lab(g);G.push(g)}
   for(let i=G.length-1;i>=0;i--)if(!G[i].m.length)G.splice(i,1);
   G.forEach(g=>{g.m.sort((a,b)=>q(b)[1]-q(a)[1]);g.v=g.m.slice().sort((a,b)=>P(b)-P(a)).slice(0,5).reduce((x,s)=>x+P(s),0);
-    const k=g.m.slice().sort((a,b)=>P(b)-P(a));g.a=(g.w&&k.map(s=>AR.get(s)).find(x=>x&&mtoks(x,'').has(g.w)))||k.map(s=>AR.get(s)).find(Boolean)});
+    // 오른 이유: 오늘 낱말이 든 기사 → 묶음 이름(테마)과 맞는 기사 → 대장주의 이유 기사 순서
+    const k=g.m.slice().sort((a,b)=>P(b)-P(a)),W=lWords(g.past||g.name),arts=k.flatMap(s=>mnews(s).filter(x=>mday(x.date)).slice(0,5));
+    g.a=(g.w&&arts.find(x=>mtoks(x,'').has(g.w)))||arts.find(x=>hasW(x,W))||k.map(s=>AR.get(s)).find(Boolean)});
   G.sort((a,b)=>b.v-a.v);
   // 주요 재료: 3종목 이상, 한 종목은 10% 이상, 거래대금 합 300억 이상. 장이 끝난 뒤(15:30)에만 기록에 남김
   const big=g=>g.m.length>=3&&Math.max(...g.m.map(s=>q(s)[1]))>=10&&g.m.reduce((x,s)=>x+q(s)[2],0)>=300;
   G.forEach(g=>g.big=big(g));
   const st=new Date(stamp+9*HR).toISOString().slice(11,16);
-  if(st>='15:30'&&new Date(day).getUTCDay()%6){const o={};G.filter(g=>g.big).forEach(g=>{const l=g.past||g.name;o[l]=[...new Set([...(o[l]||[]),...g.m.map(s=>s.code)])]});
+  // 휴장일에는 기록하지 않음: 알려진 휴장일이거나, 시세가 지난번 저장한 날과 똑같으면(지난 거래일 시세) 건너뜀
+  const sig=R.slice(0,20).map(s=>s.code+q(s)[0]).join(),ps=store.get('n_qsig',null),rest=['2026-12-25','2026-12-31','2027-01-01'].includes(day)||(ps&&ps.d<day&&ps.s===sig);
+  if(st>='15:30'&&!rest&&(!ps||ps.d<=day))store.set('n_qsig',{d:day,s:sig});
+  if(st>='15:30'&&!rest&&new Date(day).getUTCDay()%6){const o={};G.filter(g=>g.big).forEach(g=>{const l=g.past||g.name;o[l]=[...new Set([...(o[l]||[]),...g.m.map(s=>s.code)])]});
     const log={g:G.map(g=>[g.past||g.name,g.w||'',g.big?1:0,g.m.map(s=>s.code)]),s:R.filter(s=>!used.has(s)).map(s=>s.code)};
     const key=day+JSON.stringify(o)+G.map(g=>g.past||g.name).join();if((Object.keys(o).length||G.length)&&key!==matSave)setTimeout(()=>saveMat(day,o,key,log))}
   const solo=R.filter(s=>!used.has(s)&&q(s)[1]>=10).slice(0,10);
@@ -764,21 +769,40 @@ const KIND=[['수주·계약',/수주|계약|공급(?!망)|납품|협약|MOU|맞
 const PRESS=/hankyung|mk\.co|edaily|yna\.co|yonhap|mt\.co|etoday|sedaily|fnnews|newsis|news1|asiae|infostock/;
 const DULL=/\[?(표|부고|인사|포토|사진|게시판)\]|52주 신고가 종목|상위 종목|마감시황|장중시황|VI 발동|매매동향|등락률/;
 const kday=d=>new Date(d).toLocaleDateString('sv',{timeZone:'Asia/Seoul'});
+// 이유가 아닌 기사: 수급·시황 모음 기사(외국인·기관 순매수 등), 다른 종목이 여럿 나오는 기사
+const FLOWN=/순매수|순매도|동반 ?매수|매매동향|외국인.{0,15}기관|기관.{0,15}외국인|수급|순매매|시황|마감|증시|코스피|코스닥|지수/;
+let NMR=null;
+function noisy(x,name){if(FLOWN.test(x.title))return true;
+  if(!NMR)NMR=new RegExp(stocks.map(s=>s.name).filter(n=>n.length>=3).sort((a,b)=>b.length-a.length).map(n=>n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|'),'g');
+  return new Set((x.title.match(NMR)||[]).filter(n=>n!==name&&!name.includes(n))).size>=2}
+// 테마와 맞는 낱말: 테마 이름(뒤의 '개발·관련' 등은 뺌) + 이 테마 안에 거의 다 들어가는 작은 테마 이름 (우주개발 → 우주, 스페이스X)
+const TW={};
+const tw=n=>n.replace(/\s*\(.*?\)/g,'').split('/').map(w=>w.trim().replace(/(개발|관련주|관련|산업|테마)$/,'')).filter(w=>w.length>=2);
+function tWords(t){if(TW[t.i])return TW[t.i];const S=new Set(t.m);
+  return TW[t.i]=new Set([...tw(t.name),...themes.filter(u=>u!==t&&u.m.length>=3&&u.m.length<t.m.length&&u.m.filter(x=>S.has(x)).length>=u.m.length*.6).flatMap(u=>tw(u.name))])}
+// 묶음 이름(예: 우주, 양자 · 보안)과 맞는 테마들의 낱말
+function lWords(l){const p=(l||'').split(/[·\/,]/).map(x=>x.trim()).filter(x=>x.length>=2),W=new Set(p);
+  themes.forEach(t=>{if(p.some(x=>t.name.includes(x)))tWords(t).forEach(w=>W.add(w))});return W}
+const hasW=(x,W)=>{const a=x.title+' '+(x.desc||'');for(const w of W)if(a.includes(w))return true;return false};
+// 그 종목이 속한 다른 테마 낱말만 나오는 기사(예: 우주 카드에서 아주IB투자의 '야놀자' 기사)는 이유에서 밀어냄
+const otherW=(x,s,W)=>s.t&&s.t.some(i=>{const t=themes[i];return tw(t.name).some(w=>!W.has(w)&&w.length>=2&&x.title.includes(w))});
 async function reason(t,top){
-  const seen=new Set(),out=[];
+  const seen=new Set(),out=[],W=tWords(t);
   const got=await Promise.all(top.slice(0,3).map(s=>rawNews(s.name+' 특징주',true)));if(NOKEY.v)return null;
   for(const [i,s] of top.slice(0,3).entries()){
     const n=got[i];if(!n)continue;
     for(const x of n){
-      const age=(Date.now()-new Date(x.date))/864e5;if(!(age<=4)||!x.title.includes(s.name)||DULL.test(x.title)||!/^https?:\/\//.test(x.link))continue;
+      const age=(Date.now()-new Date(x.date))/864e5;if(!(age<=4)||!x.title.includes(s.name)||DULL.test(x.title)||noisy(x,s.name)||!/^https?:\/\//.test(x.link))continue;
       const k=x.title.replace(/[^가-힣A-Za-z0-9]/g,'').slice(0,18);if(seen.has(k))continue;seen.add(k);
       const all=x.title+' '+x.desc,kt=KIND.filter(([,r])=>r.test(x.title)).map(a=>a[0]),kind=kt.length?kt:KIND.filter(([n,r])=>n!=='사건·사고'&&r.test(all)).map(a=>a[0]);
-      let v=(/특징주/.test(x.title)?4:0)+(/급등|강세|상한가|上|↑|신고가|들썩|껑충|뛰/.test(x.title)?3:0)+(/소식에|기대|영향|힘입어|부각|수혜|전망에|때문/.test(all)?3:0)+(kind.length?2:0)+(PRESS.test(x.src)?1:0)+(all.includes(kw(t.name))?2:0)-Math.floor(age)*2-(/급락|약세|하락|↓|하한가/.test(x.title)?7:0);
+      let v=(/특징주/.test(x.title)?4:0)+(/급등|강세|상한가|上|↑|신고가|들썩|껑충|뛰/.test(x.title)?3:0)+(/소식에|기대|영향|힘입어|부각|수혜|전망에|때문/.test(all)?3:0)+(kind.length?2:0)+(PRESS.test(x.src)?1:0)+(hasW(x,W)?4:otherW(x,s,W)?-4:0)-Math.floor(age)*2-(/급락|약세|하락|↓|하한가/.test(x.title)?7:0);
       out.push({...x,s,kind,v});
     }
   }
   out.sort((a,b)=>b.v-a.v);
-  const pick=[];for(const x of out)if(x.v>=4&&pick.length<3&&!pick.some(p=>p.s===x.s))pick.push(x);
+  // 가장 최근 거래일 기사 중에 이유 기사가 있으면 그것만 씀 (어제 기사가 오늘 이유로 나오지 않게)
+  const last=out.reduce((m,x)=>kday(x.date)>m?kday(x.date):m,''),now=out.filter(x=>kday(x.date)===last&&x.v>=4);
+  const pick=[];for(const x of now.length?now:out)if(x.v>=4&&pick.length<3&&!pick.some(p=>p.s===x.s))pick.push(x);
   return pick;
 }
 function whyBox(r){
