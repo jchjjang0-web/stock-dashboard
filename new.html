@@ -765,7 +765,7 @@ async function themeNews(t,me){
   else $('#tn').innerHTML=[w+' 관련주',...lead.map(s=>s.name)].map(x=>A(nSearch(x),'','<p>'+esc(x)+' 최신 뉴스</p><time>네이버에서 보기</time>')).join('');
 }
 // ── 오른 이유: 대장주 기사 중에서 '왜 올랐는지'를 말하는 기사를 골라냄 ──
-const KIND=[['수주·계약',/수주|계약|공급(?!망)|납품|협약|MOU|맞손/],['실적',/실적|영업이익|매출|흑자|어닝|컨센서스/],['정책·규제',/정부|정책|법안|국회|규제|예산|대통령|국책|지원금/],['임상·허가',/임상|허가|승인|FDA|식약처|기술이전|기술수출/],['지분·인수',/인수|합병|지분|매각|최대주주|경영권|공개매수/],['주주환원',/배당|자사주|무상증자|소각/],['신제품·기술',/개발|출시|공개|특허|양산|상용화|세계 최초/],['해외 영향',/미국|트럼프|나스닥|뉴욕증시|중국|젠슨|엔비디아|테슬라|관세/],['증권사 의견',/목표가|목표주가|투자의견|리포트|증권가/],['사건·사고',/해킹|유출|지진|화재|감염|전쟁|공습|사고/]];
+const KIND=[['수주·계약',/수주|계약|공급(?!망)|납품|협약|MOU|맞손/],['실적',/실적|영업이익|매출|흑자|어닝|컨센서스/],['정책·규제',/정부|정책|법안|국회|규제|예산|대통령|국책|지원금/],['임상·허가',/임상|(?<!건축|사업|인)허가|승인|FDA|식약처|기술이전|기술수출/],['지분·인수',/인수|합병|지분|매각|최대주주|경영권|공개매수/],['주주환원',/배당|자사주|무상증자|소각/],['신제품·기술',/개발|출시|공개|특허|양산|상용화|세계 최초/],['해외 영향',/미국|트럼프|나스닥|뉴욕증시|중국|젠슨|엔비디아|테슬라|관세/],['증권사 의견',/목표가|목표주가|투자의견|리포트|증권가/],['사건·사고',/해킹|유출|지진|화재|감염|전쟁|공습|사고/]];
 const PRESS=/hankyung|mk\.co|edaily|yna\.co|yonhap|mt\.co|etoday|sedaily|fnnews|newsis|news1|asiae|infostock/;
 const DULL=/\[?(표|부고|인사|포토|사진|게시판)\]|52주 신고가 종목|상위 종목|마감시황|장중시황|VI 발동|매매동향|등락률/;
 const kday=d=>new Date(d).toLocaleDateString('sv',{timeZone:'Asia/Seoul'});
@@ -779,7 +779,8 @@ function noisy(x,name){if(FLOWN.test(x.title))return true;
 const TW={};
 const tw=n=>n.replace(/\s*\(.*?\)/g,'').split('/').map(w=>w.trim().replace(/(개발|관련주|관련|산업|테마)$/,'')).filter(w=>w.length>=2);
 function tWords(t){if(TW[t.i])return TW[t.i];const S=new Set(t.m);
-  return TW[t.i]=new Set([...tw(t.name),...themes.filter(u=>u!==t&&u.m.length>=3&&u.m.length<t.m.length&&u.m.filter(x=>S.has(x)).length>=u.m.length*.6).flatMap(u=>tw(u.name))])}
+  const nm=new Set(stocks.map(x=>x.name));   // '현대차/보스턴다이내믹스' 같은 테마의 회사 이름은 낱말로 안 씀
+  return TW[t.i]=new Set([...tw(t.name),...themes.filter(u=>u!==t&&u.m.length>=3&&u.m.length<t.m.length&&u.m.filter(x=>S.has(x)).length>=u.m.length*.6).flatMap(u=>tw(u.name))].filter(w=>!nm.has(w)))}
 // 묶음 이름(예: 우주, 양자 · 보안)과 맞는 테마들의 낱말
 function lWords(l){const p=(l||'').split(/[·\/,]/).map(x=>x.trim()).filter(x=>x.length>=2),W=new Set(p);
   themes.forEach(t=>{if(p.some(x=>t.name.includes(x)))tWords(t).forEach(w=>W.add(w))});return W}
@@ -787,22 +788,23 @@ const hasW=(x,W)=>{const a=x.title+' '+(x.desc||'');for(const w of W)if(a.includ
 // 그 종목이 속한 다른 테마 낱말만 나오는 기사(예: 우주 카드에서 아주IB투자의 '야놀자' 기사)는 이 카드의 이유로 쓰지 않음
 const otherW=(x,s,W)=>s.t&&s.t.some(i=>{const t=themes[i];return tw(t.name).some(w=>!W.has(w)&&w.length>=2&&x.title.includes(w))});
 async function reason(t,top){
-  const seen=new Set(),out=[],W=tWords(t);
-  const got=await Promise.all(top.slice(0,3).map(s=>rawNews(s.name+' 특징주',true)));if(NOKEY.v)return null;
-  for(const [i,s] of top.slice(0,3).entries()){
-    const n=got[i];if(!n)continue;
+  const seen=new Set(),out=[],W=tWords(t);let top0='';
+  const got=await Promise.all(top.slice(0,5).map(s=>rawNews(s.name+' 특징주',true)));if(NOKEY.v)return null;
+  for(const [i,s] of top.slice(0,5).entries()){
+    const n=got[i];if(!n)continue;n.forEach(x=>{const d=kday(x.date);if(d>top0)top0=d});
     for(const x of n){
       const age=(Date.now()-new Date(x.date))/864e5;if(!(age<=4)||!x.title.includes(s.name)||DULL.test(x.title)||noisy(x,s.name)||(otherW(x,s,W)&&!hasW(x,W))||!/^https?:\/\//.test(x.link))continue;
       const k=x.title.replace(/[^가-힣A-Za-z0-9]/g,'').slice(0,18);if(seen.has(k))continue;seen.add(k);
       const all=x.title+' '+x.desc,kt=KIND.filter(([,r])=>r.test(x.title)).map(a=>a[0]),kind=kt.length?kt:KIND.filter(([n,r])=>n!=='사건·사고'&&r.test(all)).map(a=>a[0]);
       let v=(/특징주/.test(x.title)?4:0)+(/급등|강세|상한가|上|↑|신고가|들썩|껑충|뛰/.test(x.title)?3:0)+(/소식에|기대|영향|힘입어|부각|수혜|전망에|때문/.test(all)?3:0)+(kind.length?2:0)+(PRESS.test(x.src)?1:0)+(hasW(x,W)?4:0)-Math.floor(age)*2-(/급락|약세|하락|↓|하한가/.test(x.title)?7:0);
-      out.push({...x,s,kind,v});
+      out.push({...x,s,kind,v,w:hasW(x,W)});
     }
   }
   out.sort((a,b)=>b.v-a.v);
   // 가장 최근 거래일 기사 중에 이유 기사가 있으면 그것만 씀 (어제 기사가 오늘 이유로 나오지 않게)
-  const last=out.reduce((m,x)=>kday(x.date)>m?kday(x.date):m,''),now=out.filter(x=>kday(x.date)===last&&x.v>=4);
-  const pick=[];for(const x of now.length?now:out)if(x.v>=4&&pick.length<3&&!pick.some(p=>p.s===x.s))pick.push(x);
+  // 테마 낱말(예: 우주·스페이스X)이 든 기사가 있으면 그것만 씀. 없으면 가장 최근 거래일 기사만 씀
+  const last=top0,hw=out.filter(x=>x.w&&x.v>=4),now=out.filter(x=>kday(x.date)===last&&x.v>=4);
+  const pick=[];for(const x of hw.length?hw:now)if(x.v>=4&&pick.length<3&&!pick.some(p=>p.s===x.s))pick.push(x);
   return pick;
 }
 function whyBox(r){
