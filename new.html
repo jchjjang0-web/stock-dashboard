@@ -784,6 +784,9 @@ function tWords(t){if(TW[t.i])return TW[t.i];const S=new Set(t.m);
 // 묶음 이름(예: 우주, 양자 · 보안)과 맞는 테마들의 낱말
 function lWords(l){const p=(l||'').split(/[·\/,]/).map(x=>x.trim()).filter(x=>x.length>=2),W=new Set(p);
   themes.forEach(t=>{if(p.some(x=>t.name.includes(x)))tWords(t).forEach(w=>W.add(w))});return W}
+// 모든 테마 낱말(회사 이름 제외). 테마 낱말이 든 기사가 없을 때, 다른 테마 이야기를 하는 기사(예: 로봇 카드의 '데이터센터' 기사)는 쓰지 않음
+let AW=null;const allW=()=>AW||(AW=(()=>{const nm=new Set(stocks.map(x=>x.name));return [...new Set(themes.flatMap(t=>tw(t.name)))].filter(w=>w.length>=2&&!nm.has(w))})());
+const elseW=(x,W)=>allW().some(w=>!W.has(w)&&x.title.includes(w));
 const hasW=(x,W)=>{const a=x.title+' '+(x.desc||'');for(const w of W)if(a.includes(w))return true;return false};
 // 그 종목이 속한 다른 테마 낱말만 나오는 기사(예: 우주 카드에서 아주IB투자의 '야놀자' 기사)는 이 카드의 이유로 쓰지 않음
 const otherW=(x,s,W)=>s.t&&s.t.some(i=>{const t=themes[i];return tw(t.name).some(w=>!W.has(w)&&w.length>=2&&x.title.includes(w))});
@@ -803,8 +806,9 @@ async function reason(t,top){
   out.sort((a,b)=>b.v-a.v);
   // 가장 최근 거래일 기사 중에 이유 기사가 있으면 그것만 씀 (어제 기사가 오늘 이유로 나오지 않게)
   // 테마 낱말(예: 우주·스페이스X)이 든 기사가 있으면 그것만 씀. 없으면 가장 최근 거래일 기사만 씀
-  const last=top0,hw=out.filter(x=>x.w&&x.v>=4),now=out.filter(x=>kday(x.date)===last&&x.v>=4);
-  const pick=[];for(const x of hw.length?hw:now)if(x.v>=4&&pick.length<3&&!pick.some(p=>p.s===x.s))pick.push(x);
+  const last=top0,hw=out.filter(x=>x.w&&x.v>=4),now=out.filter(x=>kday(x.date)===last&&x.v>=4&&!elseW(x,W));
+  const hn=hw.filter(x=>kday(x.date)===last);   // 테마 낱말 기사도 가장 최근 거래일 것이 있으면 그것만
+  const pick=[];for(const x of hn.length?hn:hw.length?hw:now)if(x.v>=4&&pick.length<3&&!pick.some(p=>p.s===x.s))pick.push(x);
   return pick;
 }
 function whyBox(r){
