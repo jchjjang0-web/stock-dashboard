@@ -131,6 +131,13 @@ button.chip.on{border-color:var(--acc);color:var(--acc);font-weight:600}
 .mx{display:block;width:100%;border-top:1px solid var(--line);padding:11px;font-size:14px;font-weight:600;color:var(--acc)}
 .sub3{font-size:15px;font-weight:700;color:#475067;margin:20px 4px 0}
 @media(max-width:560px){.seg button{font-size:13px;letter-spacing:-.5px;white-space:nowrap;padding:0 2px}}
+/* 이슈 찾기 */
+.iq{display:block;width:100%;height:48px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:0 16px;font-size:16px;margin-top:12px}
+.ish{margin:20px 2px 10px}.ish+.chips{margin-top:0}.ish+.chips .chip{background:var(--card);min-height:34px}
+.li{display:flex;align-items:center;gap:10px;padding:13px 16px;border-top:1px solid var(--line)}.li:first-child{border-top:0}.li span{flex:1;min-width:0;font-size:13px;color:var(--sub)}.li strong{display:block;font-size:16px;color:var(--ink)}.li i{font-style:normal;font-size:22px;color:#98a2b3}
+.bk{display:inline-block;font-size:14px;font-weight:600;color:var(--acc);padding:14px 10px 4px 2px}.srt{display:flex;gap:6px;padding:0 16px 12px}.srt .chip{min-height:34px}
+.bg{display:inline-block;font-style:normal;font-size:12px;font-weight:600;line-height:1.4;border-radius:5px;padding:2px 7px;white-space:nowrap;background:var(--pick);color:var(--sub)}.bg.b0{background:#fdecee;color:#c22835}.bg.b1{background:#efebfb;color:#5b41b3}.bg.bw{background:#fff1e8;color:#c2410c}
+.ln .inm{display:flex;align-items:center;flex-wrap:wrap;gap:3px 7px}.lgd{font-size:13px;color:var(--sub);margin:12px 4px 0;display:grid;gap:6px}
 /* 신규상장 달력 */
 .cal{background:var(--card);border-radius:12px;padding:14px 16px 8px;margin-top:10px}.cal .m{display:flex;justify-content:space-between;align-items:center;font-size:17px;font-weight:700;margin-bottom:6px}.cal .m button{width:44px;height:44px;font-size:22px;color:var(--sub)}
 .cal .g{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));text-align:center}.cal .wd{font-size:13px;color:var(--sub);padding-bottom:6px}
@@ -508,6 +515,34 @@ async function openStock(code){
   $('#sn').innerHTML=n&&n.length?n.map(x=>A(x.link,'i',esc(x.title)+'<time>'+when(x.date)+'</time>')).join(''):'<p class="note">'+(NOKEY.v?'기사 목록은 네이버 뉴스 키를 연결하면 여기에 나옵니다. 지금은 위의 뉴스 전체를 눌러 확인해주세요.':'최근 기사를 찾지 못했습니다. 위의 뉴스 전체를 눌러 확인해주세요.')+'</p>';
 }
 
+// ── 이슈 찾기: issue.json = {l:[[분야, 이슈, 이런 뉴스가 나오면, 찾는 말, 기록 이름, [[종목코드, 연결 종류, 점수, 관리종목]]]]} ──
+// 연결 종류 1:테마표와 글이 모두 맞음 2:글에만 나옴 3:테마표에만 있음. '몇 번 오름'은 material.json 에서 그때그때 세므로 기록이 쌓이면 저절로 늘어남
+let ISS=null,issJob=false,issBad=false,issQ='',issC='',issS='rate';
+async function loadIss(){if(issJob||ISS)return;issJob=true;issBad=false;
+  try{const r=await fetch('issue.json',{cache:'no-cache'});if(!r.ok)throw 0;ISS=(await r.json()).l}catch(e){issBad=true}
+  issJob=false;if((!here()[0]&&seg==='iss')||here()[0]==='issue')route('auto')}
+const ilink=n=>'#/issue/'+encodeURIComponent(n);
+function issRows(){const k=issQ.replace(/\s/g,'').toLowerCase(),f=x=>x.replace(/\s/g,'').toLowerCase(),
+  L=ISS.filter(x=>k?f(x[1]+x[2]+x[3]).includes(k):!issC||x[0]===issC).sort((a,b)=>k?f(b[1]).includes(k)-f(a[1]).includes(k):0);
+  return '<h2 class="ish">'+(k?'찾은 이슈':issC||'전체 이슈')+' <small>'+L.length+'개</small></h2>'+(L.length?'<div class="hot">'+L.map(x=>'<a class="li" href="'+ilink(x[1])+'"><span><strong>'+esc(x[1])+'</strong>'+esc(x[2])+'</span><i aria-hidden="true">›</i></a>').join('')+'</div>':'<div class="empty">맞는 이슈가 없습니다. 더 짧은 말로 찾아보세요.</div>')}
+function issList(){
+  return '<input class="iq" type="search" data-iq placeholder="이슈 검색 (예: 해킹, 유가, 지진)" aria-label="이슈 검색" autocomplete="off" value="'+esc(issQ)+'"><h2 class="ish">분야</h2><div class="chips">'+['',...new Set(ISS.map(x=>x[0]))].map(c=>'<button class="chip'+(issC===c&&!issQ?' on':'')+'" data-ic="'+esc(c)+'">'+esc(c||'전체')+'</button>').join('')+'</div><div id="isl">'+issRows()+'</div>'}
+function issOne(x){const re=x[4]?new RegExp(x[4]):null,
+  up=c=>re&&MAT&&MAT.m?new Set((MAT.m[c]||[]).filter(e=>re.test(e[1])).map(e=>e[0])).size:0;
+  const L=x[5].map(([c,k,v,w])=>({s:byCode[c],k,v,w,n:up(c)})).filter(o=>o.s&&q(o.s)).sort((a,b)=>(a.n?0:a.k)-(b.n?0:b.k)||(b.v+6*Math.min(b.n,3))-(a.v+6*Math.min(a.n,3))||byVal(a.s,b.s)).slice(0,40);
+  const n3=L.filter(o=>q(o.s)[1]>=3).length;if(issS==='rate')L.sort((a,b)=>byRate(a.s,b.s));
+  const bg=o=>(o.n?'<em class="bg b0">'+o.n+'번 오름</em>':'<em class="bg b'+o.k+'">'+['','테마+자료','자료만','테마만'][o.k]+'</em>')+(o.w?'<em class="bg bw">관리종목</em>':'');
+  return '<a class="bk" href="#/">‹ 이슈 목록</a><section class="hot" style="margin-top:4px"><div class="t"><strong>'+esc(x[1])+'</strong><small>'+L.length+'개 중 '+n3+'개가 3% 이상</small></div><div class="why"><div class="k"><b>이런 뉴스가 나오면</b></div>'+esc(x[2])+'</div>'+
+    '<div class="srt">'+[['rate','오늘 상승률 순'],['link','연결 강한 순']].map(([k,n])=>'<button class="chip'+(issS===k?' on':'')+'" data-is="'+k+'" aria-pressed="'+(issS===k)+'">'+n+'</button>').join('')+'</div>'+
+    L.map(o=>{const p=q(o.s);return '<button class="ln" data-news="'+o.s.code+'"><span class="inm">'+esc(o.s.name)+bg(o)+'</span><span class="'+cls(p[1])+'">'+pct(p[1])+'</span><span class="v">'+won(p[2])+'</span></button>'}).join('')+'</section>'+
+    '<div class="lgd"><div><em class="bg b0">3번 오름</em> 이 재료로 실제 오른 날 수</div><div><em class="bg b1">테마+자료</em> 내 테마표와 모은 글이 둘 다 맞음</div><div><em class="bg">자료만</em> 모은 글에만 나옴</div><div><em class="bg">테마만</em> 테마표에만 있음 (가장 약함)</div></div>'+
+    '<p class="note">컴퓨터가 고른 연결이라 틀린 종목이 섞일 수 있습니다. 종목을 눌러 오늘 뉴스를 확인해주세요.</p>'}
+function issView(h){loadIss();loadMat();
+  if(!ISS)return '<div class="empty">'+(issBad?'issue.json 파일을 불러오지 못했습니다. 파일이 같이 올라가 있는지 확인해주세요.':'이슈 목록을 불러오는 중입니다.')+'</div>';
+  if(here()[0]!=='issue')return issList();
+  const x=ISS.find(y=>y[1]===here()[1]);
+  return !x?'<a class="bk" href="#/">‹ 이슈 목록</a><div class="empty">없는 이슈입니다.</div>':h?issOne(x):'<a class="bk" href="#/">‹ 이슈 목록</a>'+wait()}
+
 // ── 신규상장 달력: /api/ipo 에서 달마다 받아 저장해 둠. 6시간이 지났거나 새로고침을 누른 뒤에만 다시 받음 ──
 // 아래는 2026-12-20에 확인한 일정. 증권사 자료에 같은 이름이 있으면 그쪽을 씀
 const IPO0=[['2026-12-11','엔키화이트햇',16500,239.39,'0091L0'],['2026-12-18','다비오',10000,180,'0012G0'],['2026-12-21','인터엑스',8000],['2026-12-22','데스틴파워',6000],['2026-12-23','엠디에스코리아',11500],['2026-12-24','제논',8000]]
@@ -551,7 +586,7 @@ let MAT=store.get('n_mat',null),matJob=false,matRun=false,matOpen={};
 let matSave=store.get('n_matsave',''),matMsg='';   // 마지막으로 GitHub 에 보낸 날짜·내용
 async function loadMat(){if(matJob)return;matJob=true;
   try{let r=await fetch('https://raw.githubusercontent.com/jchjjang0-web/stock-dashboard/main/material.json?t='+Math.floor(Date.now()/6e4),{cache:'no-cache'}).catch(()=>null);if(!r||!r.ok)r=await fetch('material.json',{cache:'no-cache'});if(!r.ok)throw 0;const tx=await r.text(),x=JSON.parse(tx);delete x.log;if(MAT&&MAT.n===tx.length)return;x.n=tx.length;MAT=x;store.set('n_mat',x)}catch(e){if(MAT)return;MAT={days:[],m:{}}}
-  if(!here()[0]&&seg==='mat')route('auto')}
+  if((!here()[0]&&(seg==='mat'||seg==='iss'))||here()[0]==='issue')route('auto')}
 const mlab=l=>l.split('/').map(x=>x.trim()).filter(x=>x&&!/개별|^실적$/.test(x)).join(' · ').replace(/BIO/g,'바이오');
 const parts=l=>new Set(l.split(' · '));
 const near=(a,b)=>{const p=parts(b);return [...parts(a)].some(x=>p.has(x))};
@@ -662,11 +697,12 @@ const wait=()=>'<div class="empty">'+(loading?'시세를 받는 중입니다. �
 const V={
   ''(){
     const h=strong(),x=c=>IDX[c]?'<b>'+IDX[c][0].toLocaleString(undefined,{maximumFractionDigits:2})+'</b><em class="'+cls(IDX[c][1])+'">'+pct(IDX[c][1])+'</em>':'<b>-</b>';
-    let o='<div class="idx"><div><span>코스피</span>'+x('0001')+'</div><div><span>코스닥</span>'+x('1001')+'</div>';
-    if(h){const u=h.all.filter(s=>q(s)[1]>0).length,lim=h.all.filter(s=>q(s)[1]>=29.5).length;
+    let o=seg==='iss'?'':'<div class="idx"><div><span>코스피</span>'+x('0001')+'</div><div><span>코스닥</span>'+x('1001')+'</div>';
+    if(h&&seg!=='iss'){const u=h.all.filter(s=>q(s)[1]>0).length,lim=h.all.filter(s=>q(s)[1]>=29.5).length;
       o+='<div><span>오른 종목</span><b>'+Math.round(u/h.all.length*100)+'%</b><em class="flat">'+u.toLocaleString()+'개</em></div><div><span>상한가</span><b>'+lim+'개</b><em class="flat">30% 가까이 상승</em></div>'}
-    o+='</div><div class="seg">'+[['theme','강한 테마'],['mat','오늘 재료'],['val','거래대금'],['rate','상승률'],['ipo','신규상장']].map(([k,n])=>'<button data-seg="'+k+'" class="'+(seg===k?'on':'')+'" aria-pressed="'+(seg===k)+'">'+n+'</button>').join('')+'</div>';
+    o+=(seg==='iss'?'':'</div>')+'<div class="seg">'+[['theme','강한 테마'],['mat','오늘 재료'],['iss','이슈 찾기'],['val','거래대금'],['rate','상승률'],['ipo','신규상장']].map(([k,n])=>'<button data-seg="'+k+'" class="'+(seg===k?'on':'')+'" aria-pressed="'+(seg===k)+'">'+n+'</button>').join('')+'</div>';
     if(seg==='ipo')return o+ipoView();
+    if(seg==='iss')return o+issView(h);
     if(!h)return o+wait();
     if(seg==='mat')return o+matView(h);
     if(seg!=='theme')return o+'<div class="hot" style="padding-top:1px">'+(seg==='val'?[...h.all].sort(byVal):h.all.filter(s=>q(s)[2]>=10).sort(byRate)).slice(0,30).map(line).join('')+'</div>'+(seg==='rate'?'<p class="note">거래대금 10억 이상인 종목만 보여줍니다.</p>':'');
@@ -674,6 +710,7 @@ const V={
     if(h.solo.length)o+='<section class="hot"><div class="t"><strong>개별이슈</strong><small>10% 이상 오른 나머지 종목</small></div>'+h.solo.map(line).join('')+'</section>';
     return o+'<p class="note">상승률과 거래대금이 함께 큰 테마부터 보여줍니다. 한 종목은 가장 강한 테마 한 곳에만 나옵니다. 오른 이유는 기사 제목과 내용으로 자동으로 고른 것이라, 중요한 종목은 기사를 직접 확인해주세요.</p>';
   },
+  issue(){seg='iss';return V['']()},
   themes(name){
     const c=cats.find(x=>x.name===name);
     if(!c)return '<div class="panel"><h2 style="margin-top:4px">대분류 <b>'+cats.length+'</b></h2><div class="grid">'+cats.map(x=>'<a class="cat" href="#/themes/'+encodeURIComponent(x.name)+'"><strong>'+esc(x.name)+'</strong><span>테마 '+x.ids.length+'개</span></a>').join('')+'</div></div>';
@@ -750,7 +787,7 @@ function route(keep){
   const pos=keep?[...document.querySelectorAll('.sc')].map(e=>e.scrollTop):[];
   $('#v').innerHTML=(V[k||'']||V[''])(a);
   if(pos.length)document.querySelectorAll('.sc').forEach((e,i)=>e.scrollTop=pos[i]||0);
-  document.querySelectorAll('nav a').forEach(x=>{const on=x.dataset.k===(k==='theme'?'themes':k||'');x.classList.toggle('on',on);on?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current')});
+  document.querySelectorAll('nav a').forEach(x=>{const on=x.dataset.k===(k==='theme'?'themes':k==='issue'?'':k||'');x.classList.toggle('on',on);on?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current')});
   if(!keep&&key!==last)scrollTo(0,0);last=key;status();
   if(k==='theme'&&themes[tId[a]])themeNews(themes[tId[a]],me);
   if(!k)homeNews(me);
@@ -836,14 +873,16 @@ async function after(me){
 
 // ── 누르기 ──
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-news],[data-seg],[data-sort],[data-ft],[data-fs],[data-x],[data-drop],[data-back],[data-tab],[data-more],[data-open],[data-new],[data-edit],[data-done],[data-put],[data-mv],[data-del],[data-how],[data-make],[data-give],[data-take],[data-io],[data-ym],[data-mx]');
+  const t=e.target.closest('[data-news],[data-seg],[data-sort],[data-ft],[data-fs],[data-x],[data-drop],[data-back],[data-tab],[data-more],[data-open],[data-new],[data-edit],[data-done],[data-put],[data-mv],[data-del],[data-how],[data-make],[data-give],[data-take],[data-io],[data-ym],[data-mx],[data-ic],[data-is]');
   if(!t){if(e.target===$('#dg'))$('#dg').close();return}
   const d=t.dataset,flip=(l,x)=>l.includes(x)?l.splice(l.indexOf(x),1):l.push(x);
   if(d.news)openStock(d.news);
   else if(d.drop){if(cmp.includes(d.drop)){cmp=cmp.filter(n=>n!==d.drop);store.set('n_cmp',cmp)}if(strong().list.some(b=>b.t.name===d.drop))setHidden([...hidden(),d.drop]);route(true)}
   else if('back' in d){setHidden([]);route(true)}
   else if(d.mx){matOpen[d.mx]=!matOpen[d.mx];route(true)}
-  else if(d.seg){seg=d.seg;ipoYm='';route(true)}
+  else if(d.seg){seg=d.seg;ipoYm='';if(here()[0]==='issue')location.hash='#/';else route(true)}
+  else if('ic' in d){issC=d.ic;issQ='';route(true)}
+  else if(d.is){issS=d.is;route(true)}
   else if(d.ym){ipoYm=ymOf(ipoYm,+d.ym);route(true);const b=document.querySelector('[data-ym="'+d.ym+'"]');if(b)b.focus()}
   else if(d.sort){sortBy=d.sort;route(true)}
   else if(d.ft){flip(fav.t,d.ft);store.set('n_fav',fav);route(true)}
@@ -872,6 +911,7 @@ document.addEventListener('input',e=>{const d=e.target.dataset;
   if('find' in d){find_=e.target.value;$('#hr').innerHTML=hitRows()}
   if('name' in d){const n=e.target.value.trim();if(n){tab().name=n;saveTabs();const b=document.querySelector('.tabs [data-tab="'+cur+'"]');if(b)b.textContent=n}}
   if('nn' in d)neu.name=e.target.value;
+  if('iq' in d){issQ=e.target.value;$('#isl').innerHTML=issRows();document.querySelectorAll('[data-ic]').forEach(b=>b.classList.toggle('on',!issQ&&b.dataset.ic===issC))}
 });
 document.addEventListener('change',e=>{const d=e.target.dataset;
   if('nt' in d)neu.theme=e.target.value;
