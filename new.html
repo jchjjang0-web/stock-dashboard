@@ -450,21 +450,21 @@ const slim=(k,v)=>{const n=k.replace(/ 특징주$/,'');return n===k?v.map(x=>({t
   v.filter(x=>x.title.includes(n)&&Date.now()-new Date(x.date)<=4*864e5).slice(0,40).map(x=>({...x,desc:(x.desc||'').slice(0,160)}))};
 let nKeep=store.get('n_news',{});for(const k in nKeep)nKeep[k]=slim(k,nKeep[k]);
 const nCache={};
-async function rawNews(query,keep){
+async function rawNews(query,keep,fast){
   if(NOKEY.v)return null;
   if(keep&&nKeep[query])return nKeep[query];
   const c=nCache[query];if(c&&Date.now()-c.t<6e5)return keep?saveNews(query,c.d):c.d;
-  try{const d=await askNews(query);
+  try{const d=await askNews(query,fast);
     if(!d.success){if(d.reason==='nokey')NOKEY.v=true;return null}
     nCache[query]={t:Date.now(),d:d.items};return keep?saveNews(query,d.items):d.items}
   catch(e){if(/404/.test(e.message))NOKEY.v=true;return null}
 }
 // 뉴스는 한 번에 4개씩 함께 받음. 같은 검색어를 이미 받는 중이면 그 결과를 같이 쓰고, 실패하면 한 번만 다시 시도
 const nWait=[],nOn={};let nRun=0;
-function askNews(k){
+function askNews(k,fast){
   if(nOn[k])return nOn[k];
   const p=(async()=>{
-    if(nRun>=4)await new Promise(go=>nWait.push(go));else nRun++;
+    if(nRun>=4)await new Promise(go=>fast?nWait.unshift(go):nWait.push(go));else nRun++;
     try{const u='/api/news?q='+encodeURIComponent(k);let d=await json(u).catch(e=>{if(/404/.test(e.message))throw e;return null});
       if(!d||(!d.success&&d.reason!=='nokey')){await new Promise(go=>setTimeout(go,700));d=await json(u)}
       return d}
@@ -473,7 +473,7 @@ function askNews(k){
   nOn[k]=p;const end=()=>{delete nOn[k]};p.then(end,end);return p}
 function saveNews(k,v){v=nKeep[k]=slim(k,v);store.set('n_news',nKeep);return v}
 // 새로고침 버튼을 누르면 뉴스와 수급도 새로 받도록 저장해 둔 것을 비움
-function freshNews(){for(const o of[nCache,NS,FL])for(const k in o)delete o[k];nKeep={};store.set('n_news',nKeep);FU.t=FU.ok=0;saveClose();store.set('n_after','');for(const k in IPO)IPO[k].t=0;store.set('n_ipo',IPO)}
+function freshNews(){SR=null;for(const o of[nCache,NS,FL])for(const k in o)delete o[k];nKeep={};store.set('n_news',nKeep);FU.t=FU.ok=0;saveClose();store.set('n_after','');for(const k in IPO)IPO[k].t=0;store.set('n_ipo',IPO)}
 async function news(query,words){
     const items=await rawNews(query,true);if(!items)return null;
     const seen=new Set();
@@ -522,24 +522,61 @@ async function loadIss(){if(issJob||ISS)return;issJob=true;issBad=false;
   try{const r=await fetch('issue.json',{cache:'no-cache'});if(!r.ok)throw 0;ISS=(await r.json()).l}catch(e){issBad=true}
   issJob=false;if((!here()[0]&&seg==='iss')||here()[0]==='issue')route('auto')}
 const ilink=n=>'#/issue/'+encodeURIComponent(n);
+// ── 아무 말이나 검색: 최신 기사 300개에서 그 말과 함께 나온 종목을 찾고, 맞는 이슈의 연결 종목과 합침 ──
+let SR=null,srT=0;   // SR={w:검색한 말, n:{종목코드:{c:기사 수, v:점수, bad:나쁜 기사 수}}, a:[기사], ok, busy}
+// 보통 낱말과 같아서 기사에서 종목인지 알 수 없는 이름은 뺌
+const NOTN=new Set('대상 동방 신흥 대교 남성 서원 대원 진도 신원 원 원익 나노 레이 배럴 노을 선진 성우 전방 태양 영광 금비 동양 동서 백산 보령 부방 서남 서산 우성 유신 웅진 원림 조흥 진영 채비 청보 태광 태성 화신 흥국 대모 대창 대현 덕성 광무 삼일 삼진 삼영 러셀 레몬 산돌 상보 오공 우진 카스 캐리 코디 테스 피노 알트 디오 딜리 모비스 자비스 유니크 사람인 정다운 다비오 바로팜 오스템 CS DB EG E1 E8 KD KX SG TP YW 3S SK LG LS CJ GS DL'.split(' '));
+const ALIAS={'네이버':'NAVER','하이닉스':'SK하이닉스','LG CNS':'LG씨엔에스','LG엔솔':'LG에너지솔루션','엔씨소프트':'NC','한화에어로':'한화에어로스페이스','포스코홀딩스':'POSCO홀딩스','삼성SDS':'삼성에스디에스','LIG넥스원':'LIG디펜스앤에어로스페이스','씨메스':'씨메스로보틱스','JYP':'JYP Ent.','현대자동차':'현대차','삼바':'삼성바이오로직스'};
+let nameRe=null,nameOf=null,nameN=0;
+function namesIn(x){
+  if(!nameRe||nameN!==stocks.length){nameN=stocks.length;nameOf={};stocks.forEach(s=>{if(!NOTN.has(s.name)&&!/우B?$|스팩/.test(s.name.length>3?s.name:''))nameOf[s.name]=s});for(const a in ALIAS){const s=stocks.find(y=>y.name===ALIAS[a]);if(s)nameOf[a]=s}
+    // 긴 이름부터 맞춰 보고, 앞뒤에 다른 글자가 붙은 것은 다른 낱말로 봄(조사는 괜찮음)
+    nameRe=new RegExp('(?<![가-힣A-Za-z0-9])('+Object.keys(nameOf).sort((a,b)=>b.length-a.length).map(n=>n.replace(/[.*+?^${}()|[\]\\&]/g,'\\$&')).join('|')+')(?=$|[^가-힣A-Za-z0-9]|(?:이|가|은|는|을|를|의|와|과|도|에|로|으로|만|주|에서|에는|까지|부터|보다|측|등)(?:$|[^가-힣A-Za-z0-9]))','g')}
+  return new Set([...x.matchAll(nameRe)].map(m=>nameOf[m[1]]))}
+const DOWNW=/급락|하락|약세|↓|하한가|타격|우려|부진|손실|피해|적자|악재|내려|떨어/;
+async function search(w){
+  if(SR&&SR.w===w&&(SR.ok||SR.busy))return;const me=SR={w,n:{},a:[],busy:true};paintSr();
+  const f=x=>x.replace(/\s/g,'').toLowerCase(),tk=w.toLowerCase().split(/\s+/).filter(Boolean),got=await Promise.all([w+' 관련주',w+' 수혜주',w+' 특징주'].map(k=>rawNews(k,false,true)));
+  if(SR!==me)return;me.busy=false;me.ok=got.some(Boolean);
+  const seen=new Set();
+  got.flatMap(x=>x||[]).forEach(x=>{const k=x.title.replace(/[^가-힣A-Za-z0-9]/g,'').slice(0,18);if(seen.has(k)||!/^https?:/.test(x.link))return;seen.add(k);
+    const T=x.title.toLowerCase(),all=T+' '+(x.desc||'').toLowerCase(),inT=tk.every(y=>T.includes(y)||f(T).includes(y));
+    if(!tk.every(y=>all.includes(y)||f(all).includes(y))||DULL.test(x.title)||(FLOWN.test(x.title)&&!inT))return;
+    const A1=namesIn(x.title),A2=namesIn(x.title+' '+(x.desc||''));if(!A2.size||A2.size>12)return;
+    A2.forEach(s=>{const o=me.n[s.code]=me.n[s.code]||{c:0,v:0,bad:0};o.c++;o.v+=(A1.has(s)?3:1)*(inT?2:1);if(A1.has(s)&&DOWNW.test(x.title)&&!/수혜|강세|급등|부각|상승|상한가|반등/.test(x.title))o.bad++});
+    if(A1.size)me.a.push({...x,g:(inT?4:0)+(/수혜|관련주|특징주|부각|기대|소식에/.test(x.title)?2:0)})});
+  me.a=me.a.sort((a,b)=>b.g-a.g||new Date(b.date)-new Date(a.date)).slice(0,3);
+  paintSr()}
+function paintSr(){const e=$('#isl');if(e)e.innerHTML=issRows()}
+function srBox(L){
+  const w=issQ.trim(),r=SR&&SR.w===w?SR:null,M=new Map(),f=x=>x.replace(/\s/g,'').toLowerCase(),nm=L.filter(x=>f(x[1]).includes(f(w)));
+  // 이름에 그 말이 든 이슈가 있으면 그것만, 없으면 앞의 두 이슈까지
+  (nm.length?nm.slice(0,3):L.slice(0,2)).forEach(x=>issLink(x).slice(0,nm.length?40:20).forEach(o=>{const v=(o.n?14+3*Math.min(o.n,4):[0,10,5,2][o.k])+(nm.length?4:0),p=M.get(o.s);if(!p||p.v<v)M.set(o.s,{...o,v,c:0,bad:0})}));
+  if(r)for(const c in r.n){const s=byCode[c],y=r.n[c];if(!s||!q(s))continue;const o=M.get(s)||{s,k:0,n:0,v:0};M.set(s,{...o,v:o.v+Math.min(y.v,24)*1.5,c:y.c,bad:y.bad})}
+  const A1=[...M.values()].sort((a,b)=>b.v-a.v||byVal(a.s,b.s)),St=A1.filter(o=>o.v>=4.5),A0=(St.length>=8?St:A1).slice(0,30),n3=A0.filter(o=>q(o.s)[1]>=3).length;if(issS==='rate')A0.sort((a,b)=>byRate(a.s,b.s));
+  const go=A(nSearch(w+' 관련주'),'mx','네이버 뉴스에서 직접 보기'),st=w.length<2?'':!r||r.busy?'최신 기사에서 종목을 찾고 있습니다.':!r.ok?'기사를 받지 못해 저장된 이슈에서만 찾았습니다.':'';
+  if(!A0.length)return '<div class="empty" role="status">'+(w.length<2?'두 글자 이상 넣어주세요.':!r||r.busy?st:!stamp?'시세가 없습니다. 위의 시세 새로고침을 눌러주세요.':'기사에서도 연결된 종목을 찾지 못했습니다.')+'</div>'+(w.length<2||!r||r.busy?'':go);
+  return '<section class="hot"><div class="t"><strong>'+esc(w)+' 연결 종목</strong><small>'+A0.length+'개 중 '+n3+'개가 3% 이상</small></div>'+
+    (st?'<div class="why" role="status">'+st+'</div>':r&&r.a.length?'<div class="why"><div class="k"><b>관련 기사</b></div>'+r.a.map((x,i)=>A(x.link,i?'m':'',esc(x.title)+' <small>'+day(x.date).slice(5)+'</small>')).join('')+'</div>':'')+srtBar()+A0.map(issLine).join('')+'</section>'}
+
 function issRows(){const k=issQ.replace(/\s/g,'').toLowerCase(),f=x=>x.replace(/\s/g,'').toLowerCase(),
   L=ISS.filter(x=>k?f(x[1]+x[2]+x[3]).includes(k):!issC||x[0]===issC).sort((a,b)=>k?f(b[1]).includes(k)-f(a[1]).includes(k):0);
-  return '<h2 class="ish">'+(k?'찾은 이슈':issC||'전체 이슈')+' <small>'+L.length+'개</small></h2>'+(L.length?'<div class="hot">'+L.map(x=>'<a class="li" href="'+ilink(x[1])+'"><span><strong>'+esc(x[1])+'</strong>'+esc(x[2])+'</span><i aria-hidden="true">›</i></a>').join('')+'</div>':'<div class="empty">맞는 이슈가 없습니다. 더 짧은 말로 찾아보세요.</div>')}
+  if(k&&!L.length)return srBox(L);
+  return (k?srBox(L):'')+'<h2 class="ish">'+(k?'찾은 이슈':issC||'전체 이슈')+' <small>'+L.length+'개</small></h2>'+(L.length?'<div class="hot">'+L.map(x=>'<a class="li" href="'+ilink(x[1])+'"><span><strong>'+esc(x[1])+'</strong>'+esc(x[2])+'</span><i aria-hidden="true">›</i></a>').join('')+'</div>':'<div class="empty">맞는 이슈가 없습니다. 더 짧은 말로 찾아보세요.</div>')}
 function issList(){
-  return '<input class="iq" type="search" data-iq placeholder="이슈 검색 (예: 해킹, 유가, 지진)" aria-label="이슈 검색" autocomplete="off" value="'+esc(issQ)+'"><h2 class="ish">분야</h2><div class="chips">'+['',...new Set(ISS.map(x=>x[0]))].map(c=>'<button class="chip'+(issC===c&&!issQ?' on':'')+'" data-ic="'+esc(c)+'">'+esc(c||'전체')+'</button>').join('')+'</div><div id="isl">'+issRows()+'</div>'}
-function issOne(x){const re=x[4]?new RegExp(x[4]):null,
-  up=c=>re&&MAT&&MAT.m?new Set((MAT.m[c]||[]).filter(e=>re.test(e[1])).map(e=>e[0])).size:0;
-  const L=x[5].map(([c,k,v,w])=>({s:byCode[c],k,v,w,n:up(c)})).filter(o=>o.s&&q(o.s)).sort((a,b)=>(a.n?0:a.k)-(b.n?0:b.k)||(b.v+6*Math.min(b.n,3))-(a.v+6*Math.min(a.n,3))||byVal(a.s,b.s)).slice(0,40);
-  const n3=L.filter(o=>q(o.s)[1]>=3).length;if(issS==='rate')L.sort((a,b)=>byRate(a.s,b.s));
-  const bg=o=>(o.n?'<em class="bg b0">'+o.n+'번 오름</em>':'<em class="bg b'+o.k+'">'+['','테마+자료','자료만','테마만'][o.k]+'</em>')+(o.w?'<em class="bg bw">관리종목</em>':'');
-  return '<a class="bk" href="#/">‹ 이슈 목록</a><section class="hot" style="margin-top:4px"><div class="t"><strong>'+esc(x[1])+'</strong><small>'+L.length+'개 중 '+n3+'개가 3% 이상</small></div><div class="why"><div class="k"><b>이런 뉴스가 나오면</b></div>'+esc(x[2])+'</div>'+
-    '<div class="srt">'+[['rate','오늘 상승률 순'],['link','연결 강한 순']].map(([k,n])=>'<button class="chip'+(issS===k?' on':'')+'" data-is="'+k+'" aria-pressed="'+(issS===k)+'">'+n+'</button>').join('')+'</div>'+
-    L.map(o=>{const p=q(o.s);return '<button class="ln" data-news="'+o.s.code+'"><span class="inm">'+esc(o.s.name)+bg(o)+'</span><span class="'+cls(p[1])+'">'+pct(p[1])+'</span><span class="v">'+won(p[2])+'</span></button>'}).join('')+'</section>'+
+  return '<input class="iq" type="search" data-iq placeholder="일정이나 이슈 검색 (예: CES, 금통위, 파업)" aria-label="일정이나 이슈 검색" autocomplete="off" value="'+esc(issQ)+'"><div id="isc"'+(issQ.trim()?' hidden':'')+'><h2 class="ish">분야</h2><div class="chips">'+['',...new Set(ISS.map(x=>x[0]))].map(c=>'<button class="chip'+(issC===c&&!issQ?' on':'')+'" data-ic="'+esc(c)+'">'+esc(c||'전체')+'</button>').join('')+'</div></div><div id="isl">'+issRows()+'</div>'}
+// 이슈의 연결 종목(연결 강한 순)
+function issLink(x){const re=x[4]?new RegExp(x[4]):null,up=c=>re&&MAT&&MAT.m?new Set((MAT.m[c]||[]).filter(e=>re.test(e[1])).map(e=>e[0])).size:0;
+  return x[5].map(([c,k,v,w])=>({s:byCode[c],k,v,w,n:up(c)})).filter(o=>o.s&&q(o.s)).sort((a,b)=>(a.n?0:a.k)-(b.n?0:b.k)||(b.v+6*Math.min(b.n,3))-(a.v+6*Math.min(a.n,3))||byVal(a.s,b.s)).slice(0,40)}
+const srtBar=()=>'<div class="srt">'+[['rate','오늘 상승률 순'],['link','연결 강한 순']].map(([k,n])=>'<button class="chip'+(issS===k?' on':'')+'" data-is="'+k+'" aria-pressed="'+(issS===k)+'">'+n+'</button>').join('')+'</div>';
+const issLine=o=>{const p=q(o.s);return '<button class="ln" data-news="'+o.s.code+'"><span class="inm">'+esc(o.s.name)+(o.c?'<em class="bg b1">기사 '+o.c+'건</em>':'')+(o.n?'<em class="bg b0">'+o.n+'번 오름</em>':o.k&&!o.c?'<em class="bg b'+o.k+'">'+['','테마+자료','자료만','테마만'][o.k]+'</em>':'')+(o.bad&&o.bad*2>=o.c?'<em class="bg bw">안 좋은 기사</em>':'')+(o.w?'<em class="bg bw">관리종목</em>':'')+'</span><span class="'+cls(p[1])+'">'+pct(p[1])+'</span><span class="v">'+won(p[2])+'</span></button>'};
+function issOne(x){const L=issLink(x),n3=L.filter(o=>q(o.s)[1]>=3).length;if(issS==='rate')L.sort((a,b)=>byRate(a.s,b.s));
+  return '<a class="bk" href="#/">‹ 이슈 목록</a><section class="hot" style="margin-top:4px"><div class="t"><strong>'+esc(x[1])+'</strong><small>'+L.length+'개 중 '+n3+'개가 3% 이상</small></div><div class="why"><div class="k"><b>이런 뉴스가 나오면</b></div>'+esc(x[2])+'</div>'+srtBar()+L.map(issLine).join('')+'</section>'+
     '<div class="lgd"><div><em class="bg b0">3번 오름</em> 이 재료로 실제 오른 날 수</div><div><em class="bg b1">테마+자료</em> 내 테마표와 모은 글이 둘 다 맞음</div><div><em class="bg">자료만</em> 모은 글에만 나옴</div><div><em class="bg">테마만</em> 테마표에만 있음 (가장 약함)</div></div>'+
     '<p class="note">컴퓨터가 고른 연결이라 틀린 종목이 섞일 수 있습니다. 종목을 눌러 오늘 뉴스를 확인해주세요.</p>'}
 function issView(h){loadIss();loadMat();
   if(!ISS)return '<div class="empty">'+(issBad?'issue.json 파일을 불러오지 못했습니다. 파일이 같이 올라가 있는지 확인해주세요.':'이슈 목록을 불러오는 중입니다.')+'</div>';
-  if(here()[0]!=='issue')return issList();
+  if(here()[0]!=='issue'){const w=issQ.trim();if(w.length>1&&!(SR&&SR.w===w))setTimeout(()=>{if(issQ.trim()===w)search(w)});return issList()}
   const x=ISS.find(y=>y[1]===here()[1]);
   return !x?'<a class="bk" href="#/">‹ 이슈 목록</a><div class="empty">없는 이슈입니다.</div>':h?issOne(x):'<a class="bk" href="#/">‹ 이슈 목록</a>'+wait()}
 
@@ -911,7 +948,7 @@ document.addEventListener('input',e=>{const d=e.target.dataset;
   if('find' in d){find_=e.target.value;$('#hr').innerHTML=hitRows()}
   if('name' in d){const n=e.target.value.trim();if(n){tab().name=n;saveTabs();const b=document.querySelector('.tabs [data-tab="'+cur+'"]');if(b)b.textContent=n}}
   if('nn' in d)neu.name=e.target.value;
-  if('iq' in d){issQ=e.target.value;$('#isl').innerHTML=issRows();document.querySelectorAll('[data-ic]').forEach(b=>b.classList.toggle('on',!issQ&&b.dataset.ic===issC))}
+  if('iq' in d){issQ=e.target.value;$('#isc').hidden=!!issQ.trim();paintSr();clearTimeout(srT);const w=issQ.trim();if(w.length>1)srT=setTimeout(()=>search(w),600)}
 });
 document.addEventListener('change',e=>{const d=e.target.dataset;
   if('nt' in d)neu.theme=e.target.value;
