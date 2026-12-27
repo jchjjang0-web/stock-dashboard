@@ -109,13 +109,14 @@ const RULE = `당신은 한국 주식 시장에서 오늘 오른 종목이 '왜 
 - issues: 이 묶음과 맞는 [자료] 이름들. 목록에 있는 글자 그대로
 - labels: 이 묶음과 맞는 [전에] 재료 이름들. 목록에 있는 글자 그대로
 - event: 이 재료와 관계있고 아직 지나지 않은 일정이 기사나 '아는 일정'에 날짜와 함께 있으면 이름과 날짜(예: CES, 1/6~9). 없으면 둘 다 빈 글자
+- life: 이 재료가 이미 끝난 소식인지. done 은 '끝남'(결과 발표·허가·계약 체결·상장처럼 한 번 나오고 끝난 소식), '남음'(앞으로 결과나 다음 단계가 기다리는 소식), '모름' 중 하나. why 는 그렇게 본 까닭을 기사 내용으로 25자 이내 (예: 건축 허가가 이미 나옴)
 - m: 종목들. c 는 종목코드, a 는 그 종목이 이 이유로 올랐다고 적힌 기사 번호(없으면 0)`;
 
 const str = { type: 'string' }, int = { type: 'integer' };
 const obj = p => ({ type: 'object', properties: p, required: Object.keys(p), additionalProperties: false });
 const arr = items => ({ type: 'array', items });
 const SCHEMA = obj({
-  groups: arr(obj({ title: str, reason: str, arts: arr(int), issues: arr(str), labels: arr(str), event: obj({ name: str, date: str }), m: arr(obj({ c: str, a: int })) })),
+  groups: arr(obj({ title: str, reason: str, arts: arr(int), issues: arr(str), labels: arr(str), event: obj({ name: str, date: str }), life: obj({ done: { type: 'string', enum: ['끝남', '남음', '모름'] }, why: str }), m: arr(obj({ c: str, a: int })) })),
   solo: arr(obj({ c: str, a: int, reason: str })),
 });
 
@@ -136,6 +137,28 @@ async function askClaude(text) {
   const t = (d.content || []).filter(b => b.type === 'text').pop();
   let j = null; if (d.stop_reason === 'end_turn' && t) try { j = JSON.parse(t.text); } catch (e) {}
   return { j, won, stop: d.stop_reason };
+}
+
+// ── 재료가 이어질지: 지속성 / 관찰중 / 소멸성 ──
+// '1/6~9', '1월 6일' 같은 날짜를 [시작, 끝] 시각으로. 해는 기준일과 가까운 쪽
+function span(s, day) {
+  const m = String(s).match(/(\d{1,2})\s*(?:\/|월|\.)\s*(\d{1,2})(?:\s*일)?(?:\s*[~\-–]\s*(?:(\d{1,2})\s*(?:\/|월|\.)\s*)?(\d{1,2}))?/);
+  if (!m || +m[1] < 1 || +m[1] > 12 || +m[2] < 1 || +m[2] > 31) return null;
+  const y = +day.slice(0, 4), d0 = Date.parse(day);
+  const at = (mm, dd) => [y - 1, y, y + 1].map(z => Date.UTC(z, mm - 1, dd)).sort((a, b) => Math.abs(a - d0) - Math.abs(b - d0))[0];
+  const a = at(+m[1], +m[2]); return [a, m[4] ? Math.max(a, at(+(m[3] || m[1]), +m[4])) : a];
+}
+// n10: 최근 10거래일 기록 중 3종목 이상이 이 재료로 오른 날 수, e: 일정 {이름, 날짜}, past: 며칠 안에 끝난 알려진 행사 이름
+function lifeOf({ n10, e, past, life, day }) {
+  const d0 = Date.parse(day), p = e && span(e.date, day), left = p ? Math.round((p[0] - d0) / 864e5) : null, fri = new Date(d0).getUTCDay() === 5;
+  const nt = n10 ? '최근 10거래일 중 ' + n10 + '일 나온 재료' : '최근 10거래일에 없던 재료', two = (a, b) => [a, b].filter(Boolean).join('. '), w = String((life && life.why) || '').replace(/[<>.]+/g, ' ').trim().slice(0, 40);
+  if (p && left <= 0 && d0 <= p[1]) return ['관찰중', two(e.name + ' 진행 중이라 기대가 끝날 수 있음', nt)];
+  if (past) return ['관찰중', two(past + ' 행사가 끝남', nt)];
+  if (p && left > 0 && left <= (fri ? 3 : 1)) return ['관찰중', two(e.name + ' 일정이 바로 앞이라 결과가 나오면 끝날 수 있음', nt)];
+  if (p && left > 0 && left <= 45) return ['지속성', two(e.name + ' ' + e.date + ' 일정이 남음', nt)];
+  if (n10 >= 3) return ['지속성', nt];
+  if (life && life.done === '끝남' && !n10) return ['소멸성', two(w, nt)];
+  return ['관찰중', two(w, nt)];
 }
 
 export default async function handler(req, res) {
@@ -217,6 +240,10 @@ export default async function handler(req, res) {
     const all = A.map(x => x.t + ' ' + x.x).join(' ') + ' ' + ev.join(' ');
     const lim = new Date(Date.parse(day) - 30 * 864e5).toISOString().slice(0, 10);
     const g = [], solo = [];
+    // 최근 10거래일(기록이 있는 날) 동안 날짜별로 어떤 재료에 몇 종목이 있었는지
+    const byDay = {}; for (const [c, v] of Object.entries((MT && MT.m) || {})) for (const [dd, l] of v) if (dd < day && dd >= lim) for (const x of parts(l)) { const o = byDay[dd] = byDay[dd] || {}; (o[x] = o[x] || new Set()).add(c); }
+    const d10 = Object.keys(byDay).sort().slice(-10);
+    const known = ((IS && IS.l) || []).filter(x => x[0] === '행사').map(x => [x[1], span(x[2], day)]).filter(x => x[1]);
     for (const x of j.groups) {
       const arts = [...new Set(x.arts)].map(art).filter(Boolean).slice(0, 2), m = [];
       if (!arts.length) continue;
@@ -232,7 +259,11 @@ export default async function handler(req, res) {
       }
       const D = new Set(); for (const v of Object.values((MT && MT.m) || {})) for (const [dd, l] of v) if (dd < day && dd >= lim && parts(l).some(p => lab.has(p))) D.add(dd);
       const e = x.event || {}, num = String(e.date || '').match(/\d+/g) || [];
-      g.push({ t: cut(x.title, 20), w: cut(x.reason, 70), a: arts, m, lab: [...lab], n: D.size, e: e.name && num.length && all.includes(e.name) && num.every(z => all.includes(z)) ? cut(e.name, 16) + ' ' + cut(e.date, 14) : '' });
+      const okE = e.name && num.length && all.includes(e.name) && num.every(z => all.includes(z)), sp = okE && span(e.date, day), dn = Date.parse(day);
+      const n10 = d10.filter(dd => new Set([...lab].flatMap(l => [...(byDay[dd][l] || [])])).size >= 3).length;
+      const over = known.find(([n, s]) => s[1] < dn && dn - s[1] <= 7 * 864e5 && (x.title + ' ' + x.reason).includes(n.split(/[ (·]/)[0]));
+      const [lv, lw] = lifeOf({ n10, e: okE ? { name: cut(e.name, 16), date: cut(e.date, 14) } : null, past: over && cut(over[0], 16), life: x.life, day });
+      g.push({ lv, lw, t: cut(x.title, 20), w: cut(x.reason, 70), a: arts, m, lab: [...lab], n: D.size, e: okE && !(sp && sp[1] < dn) ? cut(e.name, 16) + ' ' + cut(e.date, 14) : '' });
     }
     for (const x of j.solo || []) { const s = by[x.c]; if (s && !used.has(x.c) && x.a > 0 && proof(s, x.a)) { used.add(x.c);
       // 전에 이 묶음의 재료로 올랐고 오늘 기사에도 그 재료 이름이 나오면, 혼자가 아니라 그 묶음의 핵심으로 넣음 (예: 비에이치 → 로봇)
