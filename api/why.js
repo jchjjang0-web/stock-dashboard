@@ -196,7 +196,10 @@ export default async function handler(req, res) {
 
     // ── 자료 모으기 ──
     const get = f => fetch(RAW + f, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null);
-    const [LK, MT, IS] = await Promise.all([get('link.json'), get('material.json'), get('issue.json')]);
+    const [LK, MT, IS, SD, MY] = await Promise.all([get('link.json'), get('material.json'), get('issue.json'), get('schedule.json'), get('mysch.json')]);
+    // 일정 달력에 있는 행사: [짧은 이름, 시작, 끝, 설명]
+    const EV = [...((SD && SD.l) || []).filter(x => x[4] === 'e').map(x => [x[3], x[0], x[1], x[2] + ' ' + x[5]]), ...((MY && MY.l) || []).filter(x => x.k === 'e').map(x => [x.n, x.a, x.b, x.i || ''])];
+    const mdd = s => +s.slice(5, 7) + '/' + +s.slice(8), dt = x => mdd(x[1]) + (x[2] > x[1] ? '~' + (x[1].slice(5, 7) === x[2].slice(5, 7) ? +x[2].slice(8) : mdd(x[2])) : '');
     const A = [], byLink = new Map(), q = [...S];
     let fail = 0;
     await Promise.all([1, 2, 3, 4].map(async () => {
@@ -222,7 +225,7 @@ export default async function handler(req, res) {
       if (n.length) TN.push('[테마 소식: ' + l + ']\n' + n.map(([i, x]) => `#${i} ${kst(x.d).slice(5, 16).replace('T', ' ')} ${x.t} (${x.n}건) — ${x.x.slice(0, 110)}`).join('\n'));
       n.forEach(([i]) => { A[i - 1].said = 1; });
     }
-    const ev = ((IS && IS.l) || []).filter(x => x[0] === '행사').map(x => x[1] + ': ' + x[2]);
+    const ev = EV.length ? EV.filter(x => x[2] >= day && Date.parse(x[1]) - Date.parse(day) <= 45 * 864e5).map(x => x[0] + ' ' + dt(x) + ' (' + x[3] + ')') : ((IS && IS.l) || []).filter(x => x[0] === '행사').map(x => x[1] + ': ' + x[2]);
     const text = '기준일: ' + day + (final ? ' (장 마감 뒤)' : ' (장중)') + '\n지금: ' + kst(now).slice(0, 16).replace('T', ' ') + '\n아는 일정: ' + (ev.join(' / ') || '없음') + '\n\n' + (TN.length ? TN.join('\n\n') + '\n\n' : '') +
       S.map(s => `■ ${s.c} ${s.n} ${s.r > 0 ? '+' : ''}${s.r}% ${s.v}억\n[자료] ${s.k.map(([n, v]) => n + (v > 1 ? '' : '(약함)')).join(', ') || '없음'}\n[전에] ${Object.entries(s.p).map(([l, x]) => l + ' ' + x.size + '일').join(', ') || '없음'}\n` +
         (s.a.map(i => `#${i}` + (A[i - 1].said ? ' (위에 나온 기사)' : (A[i - 1].said = 1, ` ${kst(A[i - 1].d).slice(5, 16).replace('T', ' ')} ${A[i - 1].t} — ${A[i - 1].x.slice(0, 130)}`))).join('\n') || '기사 없음')).join('\n\n');
@@ -243,7 +246,7 @@ export default async function handler(req, res) {
     // 최근 10거래일(기록이 있는 날) 동안 날짜별로 어떤 재료에 몇 종목이 있었는지
     const byDay = {}; for (const [c, v] of Object.entries((MT && MT.m) || {})) for (const [dd, l] of v) if (dd < day && dd >= lim) for (const x of parts(l)) { const o = byDay[dd] = byDay[dd] || {}; (o[x] = o[x] || new Set()).add(c); }
     const d10 = Object.keys(byDay).sort().slice(-10);
-    const known = ((IS && IS.l) || []).filter(x => x[0] === '행사').map(x => [x[1], span(x[2], day)]).filter(x => x[1]);
+    const known = EV.length ? EV.map(x => [x[0], [Date.parse(x[1]), Date.parse(x[2])]]) : ((IS && IS.l) || []).filter(x => x[0] === '행사').map(x => [x[1], span(x[2], day)]).filter(x => x[1]);
     for (const x of j.groups) {
       const arts = [...new Set(x.arts)].map(art).filter(Boolean).slice(0, 2), m = [];
       if (!arts.length) continue;
