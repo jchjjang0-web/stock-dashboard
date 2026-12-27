@@ -3,6 +3,7 @@
 // 고르기: WHY_MODEL (안 넣으면 claude-sonnet-5-6, 싼 모델은 claude-haiku-5-5)
 // GET  /api/why : 저장해 둔 판단을 돌려줌 (돈이 들지 않음)
 // POST /api/why : { day, sig, final, force, s:[[종목코드, 이름, 등락률, 거래대금(억)], ...] } → 필요할 때만 새로 판단
+// 장이 끝난 뒤의 판단은 material.json(지난 재료 기록)에도 더함. 다음 판단의 '전에 몇 번 오름'과 지속성이 이 기록으로 계산됨
 // 결과는 GitHub 의 why.json 에 저장해서 PC·휴대폰이 같이 씀. 기사 글은 저장하지 않고 제목과 주소만 저장함
 export const config = { maxDuration: 180 };
 
@@ -43,6 +44,28 @@ async function change(fn, msg) {
     await new Promise(r => setTimeout(r, 700));
   }
   throw new Error('GitHub 저장이 계속 겹칩니다');
+}
+
+// 지난 재료 기록(material.json)에 그날 것을 더함. 그날 자동으로 넣은 것('a')은 새것으로 바꾸고, 직접 정리해 넣은 것은 그대로 둠
+// G = [[재료 이름, [종목코드]]], log = 맞게 묶였는지 나중에 비교할 때만 쓰는 전체 기록
+async function keep(day, G, log) {
+  const url = `https://api.github.com/repos/${OWNER}/${REPO}/contents/material.json`;
+  for (let i = 0; i < 4; i++) {
+    const g = await fetch(url + '?ref=main', { headers: ghHead(), cache: 'no-store' });
+    if (!g.ok) throw new Error('재료 기록을 읽지 못했습니다 (' + g.status + ')');
+    const f = await g.json(), m = JSON.parse(Buffer.from(f.content, 'base64').toString('utf-8'));
+    m.m = m.m || {}; m.days = m.days || []; m.log = m.log || {};
+    for (const k of Object.keys(m.m)) { m.m[k] = m.m[k].filter(([d, , s]) => !(d === day && s === 'a')); if (!m.m[k].length) delete m.m[k]; }
+    for (const [l, c] of G) for (const k of c) (m.m[k] = m.m[k] || []).push([day, l, 'a']);
+    if (G.length && !m.days.includes(day)) m.days.push(day);
+    m.log[day] = log; const k = Object.keys(m.log).sort(); while (k.length > 30) delete m.log[k.shift()];
+    m.days.sort(); m.upd = m.days[m.days.length - 1];
+    const p = await fetch(url, { method: 'PUT', headers: { ...ghHead(), 'Content-Type': 'application/json' }, body: JSON.stringify({ message: '재료 기록 (' + day + ')', sha: f.sha, branch: 'main', content: Buffer.from(JSON.stringify(m), 'utf-8').toString('base64') }) });
+    if (p.ok) return;
+    if (p.status !== 409 && p.status !== 422) throw new Error('재료 기록 저장 실패 (' + p.status + ')');
+    await new Promise(r => setTimeout(r, 700));
+  }
+  throw new Error('재료 기록 저장이 계속 겹칩니다');
 }
 
 // ── 기사 모으기 ──
@@ -279,9 +302,21 @@ export default async function handler(req, res) {
       const c = g.map(x => [x, new Set(Object.entries(s.p).filter(([l]) => x.lab.includes(l)).flatMap(([, z]) => [...z])).size]).filter(([x, n]) => n && x.m.length >= 3).sort((a, b) => b[1] - a[1])[0];
       if (c) { used.add(s.c); c[0].m.push([s.c, 0, c[1]]); }
     }
+    // 기록에 남길 재료: 3종목 이상, 한 종목은 10% 이상, 거래대금 합 300억 이상. 자료로만 이어진 종목은 빼고 기록
+    const G = [], log = { g: [], s: solo.map(x => x[0]) };
+    for (const x of g) {
+      const c = x.m.filter(y => y[1] || y[2]).map(y => by[y[0]]);
+      // 이름은 종목들이 전에 가장 많이 묶였던 재료 이름. 처음 나온 재료면 이번 제목
+      const l = x.lab.map(z => [z, c.filter(s => s.p[z]).length]).filter(z => z[1]).sort((a, b) => b[1] - a[1])[0], n = (l ? l[0] : x.t).replace(/[\/<>"]/g, ' ').trim().slice(0, 20);
+      const big = c.length >= 3 && c.some(s => s.r >= 10) && c.reduce((a, s) => a + s.v, 0) >= 300;
+      log.g.push([n, x.t, big ? 1 : 0, x.m.map(y => y[0])]);
+      if (big && n) { const o = G.find(z => z[0] === n); o ? o[1].push(...c.map(s => s.c)) : G.push([n, c.map(s => s.c)]); }
+    }
     g.forEach(x => { delete x.lab; });
     const r = { day, at: now, sig, final, g, solo, none: S.filter(s => !used.has(s.c)).map(s => s.c), md: MODEL };
     const nd = await change(x => { x.r = r; x.run = 0; x.mon = { [ym]: Math.round(((x.mon[ym] || 0) + won) * 10) / 10 }; }, '오른 이유 판단 (' + day + ')');
+    started = false;
+    if (final) await keep(day, G, log).catch(e => console.error(e.message));   // 기록을 못 해도 판단 결과는 그대로 보여줌
     return show(nd, { done: true });
   } catch (e) {
     if (started) await change(x => { x.run = 0; }, '오른 이유 판단 실패').catch(() => {});
