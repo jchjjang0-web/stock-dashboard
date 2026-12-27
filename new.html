@@ -133,6 +133,7 @@ button.chip.on{border-color:var(--acc);color:var(--acc);font-weight:600}
 .gp{padding:11px 16px 7px;border-top:1px solid var(--line);font-size:13px;color:var(--sub)}.gp b{display:inline-block;border-radius:5px;padding:2px 8px;margin-right:5px;font-size:12.5px;background:var(--pick);color:#475067}.gp.g1 b{background:#fdecee;color:#c22835}.gp.g2{background:#fbfcfd}
 .why .k i.ev{background:#efebfb;color:#5b41b3}.why .rs{font-weight:700;margin-bottom:7px}.why .rs~a{font-weight:400}.why.rd a{font-size:14px;color:#475067}.why.rd a.m{border-top:0;padding-top:0;margin-top:5px}
 .hot .t em.lv{font-style:normal;font-size:13.5px;font-weight:700;border-radius:7px;padding:4px 10px;white-space:nowrap;background:#fff1dc;color:#95590a}.hot .t em.l1{background:#e3f4ea;color:#17703c}.hot .t em.l0{background:#eceff3;color:#5a6475}.why .ws{display:block;font-size:13.5px;color:var(--sub);margin:-3px 0 8px}
+.fr{display:grid;grid-template-columns:1fr 78px 78px;align-items:center;width:100%;border-top:1px solid var(--line);padding:9px 16px;text-align:right;font-variant-numeric:tabular-nums}.fr>:first-child{text-align:left;min-width:0}.fr strong{display:block;font-size:16px;font-weight:600}.fr small{font-size:13.5px}.fr b{font-size:15.5px;font-weight:600}.fr em{font-style:normal;font-size:12px;font-weight:700;border-radius:5px;padding:2px 7px;margin-left:7px;background:#efebfb;color:#5b41b3;white-space:nowrap}.fh{font-size:13px;color:var(--sub);padding:6px 16px}.fw{font-size:14.5px;color:var(--sub);padding:0 16px 12px}
 .ln.w2 small{white-space:normal;line-height:1.4;margin-top:1px}.wm{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:var(--sub);padding:10px 2px 0}.wm button{color:var(--acc);font-weight:600;padding:6px 0;white-space:nowrap}
 .sub3{font-size:15px;font-weight:700;color:#475067;margin:20px 4px 0}
 @media(max-width:560px){.seg button{font-size:13px;letter-spacing:-.5px;white-space:nowrap;padding:0 2px}}
@@ -647,110 +648,59 @@ function ipoView(){
     (past.length&&calF==='s'?'<section class="ipo"><h2>최근 상장</h2>'+past.map(row).join('')+'</section>':'')+
     '<p class="note">첫날은 공모가보다 얼마나 올라 끝났는지입니다. 스팩은 뺐습니다. 일정과 상장일은 바뀔 수 있습니다.</p>')}
 
-// ── 오늘의 재료: 오늘 오른 종목을 '같은 재료'로 묶음 ──
-// 1) 오늘 기사 제목에 같은 낱말이 나오는 종목끼리 묶음  2) 지난 기록(material.json)에서 같은 재료로 묶였던 종목을 붙임
-// material.json = {days:[날짜], m:{종목코드:[[날짜, 재료 이름], ...]}}  (Signal Evening 40일에서 날짜·재료 이름만 뽑은 것)
-// 장이 끝난 뒤 이 화면을 열면 '주요 재료'를 api/mat 으로 material.json 에 더함 → PC·휴대폰이 같은 기록을 씀
-let MAT=store.get('n_mat',null),matJob=false,matRun=false,matOpen={};
-let matSave=store.get('n_matsave',''),matMsg='';   // 마지막으로 GitHub 에 보낸 날짜·내용
+// ── 지난 재료 기록: material.json = {days:[날짜], m:{종목코드:[[날짜, 재료 이름], ...]}}. 이슈 찾기의 '몇 번 오름'에 씀 ──
+// 기록은 장이 끝난 뒤 강한 테마를 판단할 때 api/why 가 GitHub 에 더함
+let MAT=store.get('n_mat',null),matJob=false,matOpen={};
 async function loadMat(){if(matJob)return;matJob=true;
   try{let r=await fetch('https://raw.githubusercontent.com/jchjjang0-web/stock-dashboard/main/material.json?t='+Math.floor(Date.now()/6e4),{cache:'no-cache'}).catch(()=>null);if(!r||!r.ok)r=await fetch('material.json',{cache:'no-cache'});if(!r.ok)throw 0;const tx=await r.text(),x=JSON.parse(tx);delete x.log;if(MAT&&MAT.n===tx.length)return;x.n=tx.length;MAT=x;store.set('n_mat',x)}catch(e){if(MAT)return;MAT={days:[],m:{}}}
-  if((!here()[0]&&(seg==='mat'||seg==='iss'))||here()[0]==='issue')route('auto')}
-const mlab=l=>l.split('/').map(x=>x.trim()).filter(x=>x&&!/개별|^실적$/.test(x)).join(' · ').replace(/BIO/g,'바이오');
-const parts=l=>new Set(l.split(' · '));
-const near=(a,b)=>{const p=parts(b);return [...parts(a)].some(x=>p.has(x))};
-// 지난 기록: 오늘보다 앞선 날 중 최근 30일 안의 마지막 재료
-function pastOf(code,day){const lim=new Date(Date.parse(day)-30*864e5).toISOString().slice(0,10);
-  const a=[...((MAT&&MAT.m[code])||[]).map(([d,l])=>[d,mlab(l)])]
-    .filter(([d,l])=>l&&d<day&&d>=lim).sort((x,y)=>x[0]<y[0]?-1:1);return a.length?a[a.length-1][1]:''}
-function pastAll(code,day){const lim=new Date(Date.parse(day)-30*864e5).toISOString().slice(0,10);
-  return ((MAT&&MAT.m[code])||[]).filter(([d])=>d<day&&d>=lim).map(([,l])=>mlab(l)).filter(Boolean)}
-function daysOf(lab,day){const lim=new Date(Date.parse(day)-30*864e5).toISOString().slice(0,10),D=new Set();
-  if(MAT)for(const v of Object.values(MAT.m))for(const [d,l] of v)if(d<day&&d>=lim&&mlab(l)&&near(mlab(l),lab))D.add(d);return D.size}
-// 기사 제목·요약에서 낱말 뽑기. 어디에나 나오는 말은 뺌
-const MSTOP=new Set(('특징주 급등 강세 상승 상승세 상한가 주가 기대 기대감 수혜 수혜주 테마 관련주 관련 장중 장초반 초반 오전 오후 오늘 일제히 동반 들썩 껑충 신고가 거래량 투자 전망 소식 영향 확대 추진 계약 체결 공급 개발 기업 시장 국내 글로벌 해외 사업 기술 증권 주식 코스닥 코스피 대비 공모가 첫날 상장 매수 외국인 기관 순매수 개인 '+
-  '본격 가속 강화 성장 실적 매출 이익 영업이익 기록 발표 공개 출시 진출 협력 업무협약 MOU 계획 예정 최대 최초 세계 국내외 회사 대표 지난 올해 내년 이번 현지시간 오른 오르며 뛰어 뛰었다 급등세 강세다 마감 거래 종목 주목 부각 모멘텀 상승폭 주간 가격 제한폭 '+
-  'AI 인공지능 미국 중국 일본 정부 한국 그룹 전년 분기 억원 조원 달러 신규 제공 기반 활용 통해 위한 대한 관한 따른 함께 가능 가운데 이후 이날 지난해 프리마켓 장외 시간외 등락').split(' '));
-function mtoks(x,name){const t=(x.title+' '+(x.desc||'')).replace(/<[^>]*>|\[.*?\]/g,' ').split(name).join(' ').replace(/[^가-힣A-Za-z0-9]/g,' ');
-  return new Set(t.split(/\s+/).map(w=>w.replace(/(으로|에서|까지|부터|에게|에는|에도|이다|에|의|를|을|이|가|은|는|로|과|와|도|株|주)$/,'')).filter(w=>w.length>=2&&!/^\d/.test(w)&&!MSTOP.has(w)&&!MSTOP.has(w.toUpperCase())))}
-const mday=d=>Date.now()-new Date(d)<=1.6*864e5;   // 오늘의 재료는 최근 이틀 안 기사로만 판단
-const mnews=s=>(nKeep[s.name+' 특징주']||[]).filter(x=>x.title.includes(s.name)&&!DULL.test(x.title)&&!noisy(x,s.name)&&/^https?:\/\//.test(x.link));
-async function fillMat(list){if(matRun)return;matRun=true;let n=0;
-  await Promise.all(list.map(s=>rawNews(s.name+' 특징주',true).then(()=>{n++;const e=$('#mp');if(e)e.textContent=n+' / '+list.length})));
-  matRun=false;if(!here()[0]&&seg==='mat')route('auto')}
-function matView(h){
-  loadMat();if(!MAT)return '<div class="empty">지난 재료 기록을 받는 중입니다.</div>';
-  const P=s=>Math.min(q(s)[1],30)*Math.sqrt(q(s)[2]),day=new Date(stamp+9*HR).toISOString().slice(0,10);
-  const R=h.all.filter(s=>q(s)[1]>=5&&q(s)[2]>=30).sort((a,b)=>P(b)-P(a)).slice(0,70);
-  if(!R.length)return '<div class="empty">오늘은 5% 넘게 오른 종목이 거의 없습니다.</div>';
-  const need=NOKEY.v?[]:R.filter(s=>!nKeep[s.name+' 특징주']);
-  if(need.length){setTimeout(()=>fillMat(need));return '<div class="empty">오른 종목 '+R.length+'개의 기사를 확인하고 있습니다.<br><span id="mp">0 / '+need.length+'</span></div>'}
-  // 종목마다 오늘 기사 낱말과 지난 재료
-  const T=new Map(),TT=new Map(),AR=new Map(),L=new Map(),ban=new Set();
-  for(const s of R){const n=mnews(s),now=n.filter(x=>mday(x.date)).slice(0,3);T.set(s,new Set(now.flatMap(x=>[...mtoks(x,s.name)])));TT.set(s,new Set(now.flatMap(x=>[...mtoks({title:x.title},s.name)])));AR.set(s,now.find(x=>/특징주|소식에|기대|영향|힘입어|부각|수혜|전망|때문|수주|계약/.test(x.title))||now[0]||n.find(x=>Date.now()-new Date(x.date)<=4*864e5));L.set(s,pastOf(s.code,day))}
-  const G=[],used=new Set(),lab=g=>{const c={};g.m.forEach(s=>{const l=L.get(s);if(l)parts(l).forEach(p=>c[p]=(c[p]||0)+1)});const b=Object.entries(c).sort((x,y)=>y[1]-x[1])[0];return b&&b[1]>=Math.max(2,g.m.length/4)?b[0]:''};
-  // 1) 오늘 기사: 같은 낱말이 3종목 이상에 나오면 한 묶음
-  for(;;){const c=new Map();R.filter(s=>!used.has(s)).forEach(s=>T.get(s).forEach(w=>{if(!ban.has(w))c.set(w,(c.get(w)||0)+1)}));
-    const b=[...c].filter(([,n])=>n>=3).sort((x,y)=>y[1]-x[1]||y[0].length-x[0].length)[0];if(!b)break;
-    const m=R.filter(s=>!used.has(s)&&T.get(s).has(b[0]));if(m.filter(s=>TT.get(s).has(b[0])).length<2){ban.add(b[0]);continue}m.forEach(s=>used.add(s));G.push({name:b[0],w:b[0],m,today:true})}
-  G.forEach(g=>g.past=lab(g));
-  for(let i=G.length-1;i>0;i--){const j=G.findIndex(g=>g.past&&g.past===G[i].past);if(j>=0&&j<i){G[j].m.push(...G[i].m);G.splice(i,1)}}
-  // 2) 지난 기록: 남은 종목은 같은 재료 묶음에 붙이고, 그래도 남으면 지난 재료끼리 묶음
-  for(const s of R){if(used.has(s)||!L.get(s))continue;const g=G.find(g=>g.past&&near(g.past,L.get(s)))||G.find(g=>g.past&&pastAll(s.code,day).some(l=>near(g.past,l)))||G.find(g=>!g.today&&g.name===L.get(s));
-    if(g){g.m.push(s);used.add(s)}else{const m=R.filter(x=>!used.has(x)&&L.get(x)===L.get(s));if(m.length>=2){m.forEach(x=>used.add(x));G.push({name:L.get(s),m,past:L.get(s)})}}}
-  // 3) 엑셀 테마: 묶음 종목의 60% 이상이 같은 테마(80종목 이하)에 있으면, 남은 종목 중 그 테마 종목을 붙임
-  //    한 종목이 여러 묶음에 맞으면 오늘 기사에 그 묶음 낱말이 있는 쪽, 없으면 테마가 더 작은(더 좁은) 쪽에 붙임
-  const weak=new Set(),gt=new Map();
-  for(const g of G){const c={};g.m.forEach(s=>s.t.forEach(t=>c[t]=(c[t]||0)+1));
-    const b=Object.entries(c).filter(([t,n])=>n>=Math.max(2,g.m.length*.6)&&themes[t].m.length<=80).sort((x,y)=>y[1]-x[1]||themes[x[0]].m.length-themes[y[0]].m.length)[0];if(b)gt.set(g,+b[0])}
-  for(const s of R){if(used.has(s))continue;const c=G.filter(g=>gt.has(g)&&s.t.includes(gt.get(g)));if(!c.length)continue;
-    const g=c.find(g=>g.w&&T.get(s).has(g.w))||c.sort((x,y)=>themes[gt.get(x)].m.length-themes[gt.get(y)].m.length)[0];g.m.push(s);used.add(s);if(!(g.w&&T.get(s).has(g.w)))weak.add(s)}
-  // 4) 남은 종목끼리: 좁은 엑셀 테마(40종목 이하)에 오늘 오른 종목이 3개 이상(다른 묶음에 들어간 종목도 셈)이고
-  //    그중 2개 이상이 아직 안 묶였으면 새 묶음. 3)에서 테마만 보고 약하게 붙였던 종목은 옮겨 옴.
-  //    그다음 남은 종목 중 기사 제목에 이 묶음과 같은 낱말이 있는 종목도 붙임 (예: 공공기관 '지방 이전')
-  for(;;){const c={};R.forEach(s=>s.t.forEach(t=>{if(themes[t].m.length<=40)(c[t]=c[t]||[]).push(s)}));
-    const ok=s=>!used.has(s)||weak.has(s);
-    const b=Object.entries(c).filter(([,m])=>m.length>=3&&m.filter(s=>!used.has(s)).length>=2).sort((x,y)=>y[1].filter(ok).length-x[1].filter(ok).length||y[1].length-x[1].length||themes[x[0]].m.length-themes[y[0]].m.length)[0];if(!b)break;
-    const mm=b[1].filter(ok);mm.forEach(s=>{const o=G.find(g=>g.m.includes(s));if(o)o.m.splice(o.m.indexOf(s),1);used.add(s);weak.delete(s)});
-    const w=new Map();mm.forEach(s=>TT.get(s).forEach(x=>w.set(x,(w.get(x)||0)+1)));
-    R.filter(s=>!used.has(s)&&[...TT.get(s)].some(x=>w.has(x)&&x.length>=2&&!ban.has(x))).forEach(s=>{mm.push(s);used.add(s)});
-    const g={name:themes[b[0]].name,m:mm,x:1};g.past=lab(g);G.push(g)}
-  for(let i=G.length-1;i>=0;i--)if(!G[i].m.length)G.splice(i,1);
-  G.forEach(g=>{g.m.sort((a,b)=>q(b)[1]-q(a)[1]);g.v=g.m.slice().sort((a,b)=>P(b)-P(a)).slice(0,5).reduce((x,s)=>x+P(s),0);
-    // 오른 이유: 오늘 낱말이 든 기사 → 묶음 이름(테마)과 맞는 기사 → 대장주의 이유 기사 순서
-    const k=g.m.slice().sort((a,b)=>P(b)-P(a)),W=lWords(g.past||g.name),arts=k.flatMap(s=>mnews(s).filter(x=>mday(x.date)).slice(0,5));
-    g.a=(g.w&&arts.find(x=>mtoks(x,'').has(g.w)))||arts.find(x=>hasW(x,W))||k.map(s=>AR.get(s)).find(Boolean)});
-  G.sort((a,b)=>b.v-a.v);
-  // 주요 재료: 3종목 이상, 한 종목은 10% 이상, 거래대금 합 300억 이상. 장이 끝난 뒤(15:30)에만 기록에 남김
-  const big=g=>g.m.length>=3&&Math.max(...g.m.map(s=>q(s)[1]))>=10&&g.m.reduce((x,s)=>x+q(s)[2],0)>=300;
-  G.forEach(g=>g.big=big(g));
-  const st=new Date(stamp+9*HR).toISOString().slice(11,16);
-  // 휴장일에는 기록하지 않음: 알려진 휴장일이거나, 시세가 지난번 저장한 날과 똑같으면(지난 거래일 시세) 건너뜀
-  const sig=R.slice(0,20).map(s=>s.code+q(s)[0]).join(),ps=store.get('n_qsig',null),rest=['2026-12-25','2026-12-31','2027-01-01'].includes(day)||(ps&&ps.d<day&&ps.s===sig);
-  if(st>='15:30'&&!rest&&(!ps||ps.d<=day))store.set('n_qsig',{d:day,s:sig});
-  if(st>='15:30'&&!rest&&new Date(day).getUTCDay()%6){const o={};G.filter(g=>g.big).forEach(g=>{const l=g.past||g.name;o[l]=[...new Set([...(o[l]||[]),...g.m.map(s=>s.code)])]});
-    const log={g:G.map(g=>[g.past||g.name,g.w||'',g.big?1:0,g.m.map(s=>s.code)]),s:R.filter(s=>!used.has(s)).map(s=>s.code)};
-    const key=day+JSON.stringify(o)+G.map(g=>g.past||g.name).join();if((Object.keys(o).length||G.length)&&key!==matSave)setTimeout(()=>saveMat(day,o,key,log))}
-  const solo=R.filter(s=>!used.has(s)&&q(s)[1]>=10).slice(0,10);
-  const d=x=>kday(x.date)===kday(Date.now())?'오늘':day_(x.date);
-  const card=(g,i)=>{const n=g.past?daysOf(g.past,day):0,nw=g.today&&!g.past,more=g.m.length>5&&!matOpen[g.name];
-    return '<section class="hot"><div class="t"><i>'+(i+1)+'</i><strong>'+esc(g.past||g.name)+(g.big?'':'<span style="font-weight:400;color:var(--sub);font-size:13px"> · 작은 재료</span>')+'</strong><em class="bd'+(nw?' nw':'')+'">'+(nw?'오늘 새로 나온 재료':n?'최근 30일 중 '+n+'일':g.x?'같은 테마끼리 묶음':'이어지는 재료')+'</em></div>'+
-      (g.a?'<div class="why"><div class="k"><b>오른 이유</b>'+(g.w&&g.w!==g.past?'<i>'+esc(g.w)+'</i>':'')+'</div>'+A(g.a.link,'',esc(g.a.title)+' <small>'+d(g.a)+'</small>')+'</div>':'')+
-      (more?g.m.slice(0,5):g.m).map(line).join('')+(g.m.length>5?'<button class="mx" data-mx="'+esc(g.name)+'">'+(more?(g.m.length-5)+'개 더 보기':'접기')+'</button>':'')+'</section>'};
-  const one=s=>{const p=q(s),a=AR.get(s);return '<button class="ln" data-news="'+s.code+'"><span>'+esc(s.name)+(a?'<small>'+esc(a.title.replace(/\[.*?\]\s*/g,'').replace(s.name,'').replace(/^[\s,·…]+/,''))+'</small>':'')+'</span><span class="'+cls(p[1])+'">'+pct(p[1])+'</span><span class="v">'+won(p[2])+'</span></button>'};
-  return (G.length?G.slice(0,10).map(card).join(''):'<div class="empty">같은 재료로 묶이는 종목이 없습니다.</div>')+
-    (solo.length?'<h3 class="sub3">혼자 오른 종목</h3><section class="hot" style="padding-top:1px">'+solo.map(one).join('')+'</section>':'')+
-    (matMsg?'<p class="note">'+esc(matMsg)+'</p>':'')+'<p class="note">5% 넘게 오르고 거래대금 30억 이상인 종목을 묶었습니다. 오늘 기사에 같은 말이 나오는 종목끼리 묶고, 나머지는 지난 기록에서 같은 재료로 묶였던 종목에 붙입니다. '+'작은 재료(3종목 미만, 10% 이상 종목 없음, 거래대금 300억 미만)는 기록에 남기지 않습니다. 자동으로 묶은 것이라 틀릴 수 있으니 기사를 직접 확인해주세요.</p>'+(NOKEY.v?'<p class="note">뉴스 키가 없어 지난 기록으로만 묶었습니다.</p>':'')}
+  if((!here()[0]&&seg==='iss')||here()[0]==='issue')route('auto')}
 const day_=d=>day(d).slice(5);
-let matPost='';
-async function saveMat(day,o,key,log){if(matPost===key)return;matPost=key;
-  try{const r=await fetch('/api/mat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({day,groups:o,log})}).then(r=>r.json());
-    if(!r.success)throw new Error(r.error||'저장 실패');
-    matSave=key;store.set('n_matsave',key);matMsg=Object.keys(o).length?+day.slice(5,7)+'월 '+ +day.slice(8)+'일 주요 재료를 기록에 남겼습니다. PC와 휴대폰이 같이 씁니다.':'';
-    // 이 기기에 받아 둔 기록에도 바로 넣음
-    for(const k in MAT.m)MAT.m[k]=MAT.m[k].filter(e=>!(e[0]===day&&e[2]==='a'));for(const [l,c] of Object.entries(o))for(const k of c)(MAT.m[k]=MAT.m[k]||[]).push([day,l,'a']);store.set('n_mat',MAT)}
-  catch(e){matPost='';matMsg='오늘 재료를 기록에 남기지 못했습니다. ('+e.message+')'}
-  if(!here()[0]&&seg==='mat')route('auto')}
+
+// ── 수급: 강한 테마에 든 종목만, 외국인과 기관이 얼마나 샀는지 ──
+// FQ = {day:거래일, k:{종목코드:{f:외국인(억), o:기관(억), n:둘 다 산 날이 며칠째인지, z:확정이면 1, t:받은 시각, x:숫자 없음}}}
+// 장중에는 증권사 직원이 하루 몇 번 넣는 어림값, 장이 끝난 뒤에는 거래소 집계
+const TOG=10;   // '함께 삼': 외국인과 기관이 각각 이 금액(억) 이상 샀을 때
+let FQ=store.get('n_flow',{day:'',k:{}}),fqOn=false,fqBad=false,fqTog=false;
+const togF=x=>!!x&&!x.x&&x.f>=TOG&&x.o>=TOG;
+// 다시 받을 종목: 없는 것, 장중 어림값은 10분 지난 것. 마감 뒤 집계도 저녁 6시 전에 받은 것은 한 번 더 확인
+function fqNeed(L,dy){const now=Date.now(),eve=Date.parse(dy+'T18:00:00+09:00');
+  return L.filter(s=>{const x=FQ.day===dy&&FQ.k[s.code];if(!x)return true;if(x.z&&x.t>=eve)return false;return now-x.t>(x.z&&now<eve?30:10)*6e4})}
+async function loadFlow(L,force){
+  const dy=tday(stamp);if(fqOn||loading)return;if(FQ.day!==dy)FQ={day:dy,k:{}};
+  const job=force?[...L]:fqNeed(L,dy);if(!job.length)return;
+  fqOn=true;fqBad=false;flowDraw();const est=tday(Date.now())===dy?'1':'0',ymd=dy.replace(/-/g,'');let got=0;
+  try{const tk=encodeURIComponent(await getTok());
+    for(let i=0;i<job.length;i+=10){const p=job.slice(i,i+10),r=await json('/api/flow?codes='+p.map(s=>s.code).join(',')+'&day='+ymd+'&est='+est+'&token='+tk).catch(()=>null);
+      if(!r||!r.success||!r.m){if(!got)break;continue}   // 처음부터 못 받으면 오래 기다리지 않고 멈춤
+      for(const s of p){const m=r.m[s.code];if(!m)continue;got++;
+        const z=m.d[0]&&m.d[0][0]===ymd,pr=q(s)?q(s)[0]:0,e=!z&&m.e?m.e.map(v=>Math.round(v*pr/1e7)/10):null,row=z?m.d[0].slice(1):e;
+        if(!row){FQ.k[s.code]={x:1,t:Date.now()};continue}
+        let n=row[0]>0&&row[1]>0?1:0;if(n)for(const d of z?m.d.slice(1):m.d){if(d[1]>0&&d[2]>0)n++;else break}
+        FQ.k[s.code]={f:row[0],o:row[1],n,z:z?1:0,t:Date.now()}}
+      if(i+10<job.length)flowDraw()}
+  }catch(e){}
+  fqBad=!got;if(got)store.set('n_flow',FQ);fqOn=false;fqLast=Date.now();flowDraw()}
+let fqLast=0;
+function flowDraw(){if(!here()[0]&&seg==='flow')route('auto')}
+function flowView(h){
+  const dy=tday(stamp),ok=whyOk(h),K=c=>FQ.day===dy?FQ.k[c]:null;setTimeout(()=>loadWhy());
+  // 테마와 순서는 '강한 테마' 화면과 똑같이. 지금 오르고 있는 종목만
+  const G=(ok?whyGroups().map(g=>({t:g.t,w:g.w,lv:g.lv,m:g.m.map(y=>byCode[y[0]])})):h.list.map(b=>({t:b.t.name,w:'',m:b.top}))).map(g=>({...g,m:g.m.filter(s=>q(s)&&q(s)[1]>0)})).filter(g=>g.m.length);
+  if(!G.length)return '<div class="empty">오늘은 함께 오르는 강한 테마가 뚜렷하지 않습니다.</div>';
+  const all=[...new Set(G.flatMap(g=>g.m))];if(!wyOn&&!fqOn&&Date.now()-fqLast>6e4&&fqNeed(all,dy).length)setTimeout(()=>loadFlow(all));
+  const X=all.map(s=>K(s.code)).filter(x=>x&&!x.x),fin=X.length&&X.every(x=>x.z),last=X.length?Math.max(...X.map(x=>x.t)):0,dn=+dy.slice(5,7)+'월 '+ +dy.slice(8)+'일',ing=tday(Date.now())===dy,
+    msg=fqOn?'외국인·기관 숫자를 받고 있습니다.':fqBad&&!X.length?'증권사에서 숫자를 받지 못했습니다.':!X.length?(ing?'아직 숫자가 없습니다. 오전 9시 30분쯤부터 나옵니다.':dn+' 숫자가 없습니다.'):
+      fin?dn+' 장 마감 뒤 집계입니다.'+(last<Date.parse(dy+'T18:00:00+09:00')?' 저녁에 조금 바뀔 수 있습니다.':''):dn+' '+hm(last)+'에 받은 어림값입니다.'+(X.some(x=>x.z)?' 일부는 마감 뒤 집계입니다.':'');
+  const v=(x,k)=>{const r=x?Math.round(x[k])||0:0;return '<b class="'+cls(r)+'">'+(x?(r>0?'+':'')+r.toLocaleString()+'억':'-')+'</b>'};
+  const row=s=>{const x0=K(s.code),x=x0&&!x0.x?x0:null,p=q(s);return '<button class="fr" data-news="'+s.code+'"><span><strong>'+esc(s.name)+'</strong><small><span class="'+cls(p[1])+'">'+pct(p[1])+'</span>'+(togF(x)?'<em>함께 삼'+(x.n>1?' '+x.n+'일째':'')+'</em>':'')+'</small></span>'+v(x,'f')+v(x,'o')+'</button>'};
+  const LV={지속성:' l1',관찰중:'',소멸성:' l0'},sum=s=>{const x=K(s.code);return x&&!x.x?x.f+x.o:-1e9};
+  const card=g=>{const m=g.m.filter(s=>!fqTog||togF(K(s.code))).sort((a,b)=>togF(K(b.code))-togF(K(a.code))||sum(b)-sum(a));if(!m.length)return '';const k='f'+g.t,op=matOpen[k];
+    return '<section class="hot"><div class="t"><strong>'+esc(g.t)+'</strong>'+(g.lv in LV?'<em class="lv'+LV[g.lv]+'">'+g.lv+'</em>':'')+'</div>'+(g.w?'<p class="fw">'+esc(g.w)+'</p>':'')+'<div class="fr fh"><span>종목</span><span>외국인</span><span>기관</span></div>'+(op?m:m.slice(0,5)).map(row).join('')+(m.length>5?'<button class="mx" data-mx="'+esc(k)+'">'+(op?'접기':'종목 '+(m.length-5)+'개 더 보기')+'</button>':'')+'</section>'};
+  const o=G.map(card).join('');
+  return '<div class="fl" role="group" aria-label="보기">'+[['','강한 테마 전체'],['1','함께 산 종목만']].map(([k,n])=>'<button data-ff="'+k+'" class="'+(fqTog===!!k?'on':'')+'" aria-pressed="'+(fqTog===!!k)+'">'+n+'</button>').join('')+'</div>'+
+    '<div class="wm" role="status"><span>'+(wyOn?'클로드가 강한 테마를 다시 판단하고 있습니다. 1분쯤 걸립니다.':msg)+'</span>'+(fqOn||wyOn?'':'<button data-fr>다시 받기</button>')+'</div>'+
+    (o||'<div class="empty">'+(fqOn?'숫자를 받는 중입니다.':'강한 테마 안에 외국인과 기관이 함께 산 종목이 아직 없습니다.')+'</div>')+
+    '<p class="note">강한 테마에 든 종목 중 오르고 있는 것만 나옵니다. 함께 삼은 외국인과 기관이 각각 '+TOG+'억 이상 산 종목이고, 며칠째는 둘 다 산 날이 이어진 날수입니다. 장중 숫자는 어림값이고 오후 2시 30분쯤 마지막으로 바뀝니다. 볼 종목을 줄여주는 것이지 사라는 뜻은 아닙니다.</p>'}
 
 // ── 강한 테마: 클로드가 기사를 읽고 판단한 '오른 이유' ──
 // api/why 가 판단해서 why.json 에 저장한 것을 PC·휴대폰이 같이 씀. 여기서는 받아서 보여주고, 오래됐으면 새로 판단해 달라고 함
@@ -767,7 +717,7 @@ const whySig=l=>l.slice(0,12).map(s=>s.code+q(s)[0]).sort().join('').slice(0,200
 const whyOk=h=>!!(WY&&WY.g&&(WY.day===tday(stamp)||WY.sig===whySig(whyList(h))));
 const hm=t=>new Date(t).toLocaleTimeString('ko-KR',{timeZone:'Asia/Seoul',hour:'numeric',minute:'2-digit'});
 const whyBar=()=>'<div class="wm" role="status"><span>'+(wyOn?'클로드가 오늘 기사를 읽고 있습니다. 1분쯤 걸립니다.':wyMsg?esc(wyMsg):WY&&WY.day===tday(stamp)?hm(WY.at)+'에 클로드가 판단한 내용입니다.':'')+'</span>'+(wyOn?'':'<button data-wy>다시 판단하기</button>')+'</div>';
-function whyDraw(){if(!here()[0]&&seg==='theme')route('auto')}
+function whyDraw(){if(!here()[0]&&(seg==='theme'||seg==='flow'))route('auto')}
 async function loadWhy(force){
   const h=strong();if(!h||wyOn||loading||(!force&&Date.now()-wyT<3*6e4))return;wyT=Date.now();
   const take=d=>{if(d.won!=null)wyWon=d.won;if(!d.r)return false;const n=!WY||WY.at!==d.r.at;WY=d.r;store.set('n_why',WY);return n};
@@ -788,12 +738,13 @@ async function loadWhy(force){
     for(let i=0;wait&&i<25;i++){await nap(8e3);const r=await json('/api/why').catch(()=>null);if(r&&r.success){take(r);wait=r.busy}}
   }catch(e){if(/404|Failed|fetch/i.test(e.message)&&!force)WNO=true;else wyMsg='클로드 판단을 받지 못했습니다. ('+e.message+')'}
   wyOn=false;whyDraw()}
+// 순서: 3종목 이상 묶음이 먼저, 그 안에서는 힘(상승률 × 거래대금)이 큰 것부터. 상장 첫날 종목(30% 넘게 오름)은 힘에 넣지 않음
+function whyGroups(){const rt=c=>Q[c]?Q[c][1]:-99,G=WY.g.map(g=>({...g,m:g.m.filter(y=>byCode[y[0]]&&Q[y[0]]).sort((a,b)=>rt(b[0])-rt(a[0]))})).filter(g=>g.m.length);
+  G.forEach(g=>g.v=g.m.filter(y=>rt(y[0])<=30.5).map(y=>pw(byCode[y[0]])).sort((a,b)=>b-a).slice(0,5).reduce((a,b)=>a+b,0));return G.sort((a,b)=>(b.m.length>2)-(a.m.length>2)||b.v-a.v)}
 function whyView(h){
   const ln=(c,sm,w2)=>{const s=byCode[c],p=s&&q(s);return p?'<button class="ln'+(w2?' w2':'')+'" data-news="'+c+'"><span>'+esc(s.name)+(sm?'<small>'+esc(sm)+'</small>':'')+'</span><span class="'+cls(p[1])+'">'+pct(p[1])+'</span><span class="v">'+won(p[2])+'</span></button>':''};
   const rt=c=>{const p=Q[c];return p?p[1]:-99},okc=c=>byCode[c]&&Q[c],dd=x=>kday(x.d)===kday(Date.now())?'오늘':day_(x.d);
-  const G=WY.g.map(g=>({...g,m:g.m.filter(y=>okc(y[0])).sort((a,b)=>rt(b[0])-rt(a[0]))})).filter(g=>g.m.length);
-  // 순서: 3종목 이상 묶음이 먼저, 그 안에서는 힘(상승률 × 거래대금)이 큰 것부터. 상장 첫날 종목(30% 넘게 오름)은 힘에 넣지 않음
-  G.forEach(g=>g.v=g.m.filter(y=>rt(y[0])<=30.5).map(y=>pw(byCode[y[0]])).sort((a,b)=>b-a).slice(0,5).reduce((a,b)=>a+b,0));G.sort((a,b)=>(b.m.length>2)-(a.m.length>2)||b.v-a.v);
+  const G=whyGroups();
   const url=u=>/^https?:\/\//.test(u);
   const card=(g,i)=>{
     // 제목을 누르면 이 묶음과 가장 잘 맞는 테마로 감 (절반 이상이 같은 테마에 있을 때)
@@ -832,11 +783,11 @@ const V={
     let o=seg==='iss'?'':'<div class="idx"><div><span>코스피</span>'+x('0001')+'</div><div><span>코스닥</span>'+x('1001')+'</div>';
     if(h&&seg!=='iss'){const u=h.all.filter(s=>q(s)[1]>0).length,lim=h.all.filter(s=>q(s)[1]>=29.5).length;
       o+='<div><span>오른 종목</span><b>'+Math.round(u/h.all.length*100)+'%</b><em class="flat">'+u.toLocaleString()+'개</em></div><div><span>상한가</span><b>'+lim+'개</b><em class="flat">30% 가까이 상승</em></div>'}
-    o+=(seg==='iss'?'':'</div>')+'<div class="seg">'+[['theme','강한 테마'],['mat','오늘 재료'],['iss','이슈 찾기'],['val','거래대금'],['rate','상승률'],['ipo','일정']].map(([k,n])=>'<button data-seg="'+k+'" class="'+(seg===k?'on':'')+'" aria-pressed="'+(seg===k)+'">'+n+'</button>').join('')+'</div>';
+    o+=(seg==='iss'?'':'</div>')+'<div class="seg">'+[['theme','강한 테마'],['flow','수급'],['iss','이슈 찾기'],['val','거래대금'],['rate','상승률'],['ipo','일정']].map(([k,n])=>'<button data-seg="'+k+'" class="'+(seg===k?'on':'')+'" aria-pressed="'+(seg===k)+'">'+n+'</button>').join('')+'</div>';
     if(seg==='ipo')return o+ipoView();
     if(seg==='iss')return o+issView(h);
     if(!h)return o+wait();
-    if(seg==='mat')return o+matView(h);
+    if(seg==='flow')return o+flowView(h);
     if(seg!=='theme')return o+'<div class="hot" style="padding-top:1px">'+(seg==='val'?[...h.all].sort(byVal):h.all.filter(s=>q(s)[2]>=10).sort(byRate)).slice(0,30).map(line).join('')+'</div>'+(seg==='rate'?'<p class="note">거래대금 10억 이상인 종목만 보여줍니다.</p>':'');
     setTimeout(()=>loadWhy());const wv=whyOk(h);if(wv)return o+whyView(h);if(!WNO)o+=whyBar();
     o+=h.list.map((b,i)=>'<section class="hot"><a class="t" href="'+link(b.t.name)+'"><i>'+(i+1)+'</i><strong>'+esc(b.t.name)+'</strong><small>'+b.t.m.length+'개 중 '+b.n+'개가 3% 이상</small></a>'+(NOKEY.v?'':'<div class="why" data-hn="'+i+'"><div class="k"><b>오른 이유</b></div>기사를 찾고 있습니다.</div>')+b.top.map(line).join('')+'</section>').join('')||'<div class="empty">오늘은 함께 오르는 테마가 뚜렷하지 않습니다.</div>';
@@ -951,9 +902,6 @@ const tw=n=>n.replace(/\s*\(.*?\)/g,'').split('/').map(w=>w.trim().replace(/(개
 function tWords(t){if(TW[t.i])return TW[t.i];const S=new Set(t.m);
   const nm=new Set(stocks.map(x=>x.name));   // '현대차/보스턴다이내믹스' 같은 테마의 회사 이름은 낱말로 안 씀
   return TW[t.i]=new Set([...tw(t.name),...themes.filter(u=>u!==t&&u.m.length>=3&&u.m.length<t.m.length&&u.m.filter(x=>S.has(x)).length>=u.m.length*.6).flatMap(u=>tw(u.name))].filter(w=>!nm.has(w)))}
-// 묶음 이름(예: 우주, 양자 · 보안)과 맞는 테마들의 낱말
-function lWords(l){const p=(l||'').split(/[·\/,]/).map(x=>x.trim()).filter(x=>x.length>=2),W=new Set(p);
-  themes.forEach(t=>{if(p.some(x=>t.name.includes(x)))tWords(t).forEach(w=>W.add(w))});return W}
 // 모든 테마 낱말(회사 이름 제외). 테마 낱말이 든 기사가 없을 때, 다른 테마 이야기를 하는 기사(예: 로봇 카드의 '데이터센터' 기사)는 쓰지 않음
 let AW=null;const allW=()=>AW||(AW=(()=>{const nm=new Set(stocks.map(x=>x.name));return [...new Set(themes.flatMap(t=>tw(t.name)))].filter(w=>w.length>=2&&!nm.has(w))})());
 const elseW=(x,W)=>allW().some(w=>!W.has(w)&&x.title.includes(w));
@@ -1006,7 +954,7 @@ async function after(me){
 
 // ── 누르기 ──
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-news],[data-seg],[data-sort],[data-ft],[data-fs],[data-x],[data-drop],[data-back],[data-tab],[data-more],[data-open],[data-new],[data-edit],[data-done],[data-put],[data-mv],[data-del],[data-how],[data-make],[data-give],[data-take],[data-io],[data-ym],[data-mx],[data-ic],[data-is],[data-wy],[data-cf],[data-eva],[data-evn],[data-evs],[data-evd],[data-sq]');
+  const t=e.target.closest('[data-news],[data-seg],[data-sort],[data-ft],[data-fs],[data-x],[data-drop],[data-back],[data-tab],[data-more],[data-open],[data-new],[data-edit],[data-done],[data-put],[data-mv],[data-del],[data-how],[data-make],[data-give],[data-take],[data-io],[data-ym],[data-mx],[data-ic],[data-is],[data-wy],[data-cf],[data-eva],[data-evn],[data-evs],[data-evd],[data-sq],[data-ff],[data-fr]');
   if(!t){if(e.target===$('#dg'))$('#dg').close();return}
   const d=t.dataset,flip=(l,x)=>l.includes(x)?l.splice(l.indexOf(x),1):l.push(x);
   if(d.news)openStock(d.news);
@@ -1014,6 +962,8 @@ document.addEventListener('click',e=>{
   else if('back' in d){setHidden([]);route(true)}
   else if(d.mx){matOpen[d.mx]=!matOpen[d.mx];route(true)}
   else if('wy' in d)loadWhy(true);
+  else if('ff' in d){fqTog=!!d.ff;route(true)}
+  else if('fr' in d){const h=strong();if(h)loadFlow([...new Set(whyOk(h)?WY.g.flatMap(g=>g.m.map(y=>byCode[y[0]])).filter(s=>s&&q(s)):h.list.flatMap(b=>b.top))],true)}
   else if('cf' in d){calF=d.cf;evAll=false;route(true)}
   else if('eva' in d){evAll=!evAll;route(true)}
   else if('evn' in d)evSheet();
