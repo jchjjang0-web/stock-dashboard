@@ -2,5 +2,5 @@
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/$1" }
   ],
-  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- . ':(exclude)material.json'"
+  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- . ':(exclude)material.json' ':(exclude)why.json'"
 }
