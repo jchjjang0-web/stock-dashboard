@@ -131,7 +131,8 @@ button.chip.on{border-color:var(--acc);color:var(--acc);font-weight:600}
 .mx{display:block;width:100%;border-top:1px solid var(--line);padding:11px;font-size:14px;font-weight:600;color:var(--acc)}
 /* 오른 이유(클로드 판단) */
 .gp{padding:11px 16px 7px;border-top:1px solid var(--line);font-size:13px;color:var(--sub)}.gp b{display:inline-block;border-radius:5px;padding:2px 8px;margin-right:5px;font-size:12.5px;background:var(--pick);color:#475067}.gp.g1 b{background:#fdecee;color:#c22835}.gp.g2{background:#fbfcfd}
-.why .k i.ev{background:#efebfb;color:#5b41b3}.why .rs{font-weight:700;margin-bottom:7px}.why .rs+a{font-weight:400}.why.rd a{font-size:14px;color:#475067}.why.rd a.m{border-top:0;padding-top:0;margin-top:5px}
+.why .k i.ev{background:#efebfb;color:#5b41b3}.why .rs{font-weight:700;margin-bottom:7px}.why .rs~a{font-weight:400}.why.rd a{font-size:14px;color:#475067}.why.rd a.m{border-top:0;padding-top:0;margin-top:5px}
+.hot .t em.lv{font-style:normal;font-size:13.5px;font-weight:700;border-radius:7px;padding:4px 10px;white-space:nowrap;background:#fff1dc;color:#95590a}.hot .t em.l1{background:#e3f4ea;color:#17703c}.hot .t em.l0{background:#eceff3;color:#5a6475}.why .ws{display:block;font-size:13.5px;color:var(--sub);margin:-3px 0 8px}
 .ln.w2 small{white-space:normal;line-height:1.4;margin-top:1px}.wm{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:var(--sub);padding:10px 2px 0}.wm button{color:var(--acc);font-weight:600;padding:6px 0;white-space:nowrap}
 .sub3{font-size:15px;font-weight:700;color:#475067;margin:20px 4px 0}
 @media(max-width:560px){.seg button{font-size:13px;letter-spacing:-.5px;white-space:nowrap;padding:0 2px}}
@@ -772,9 +773,9 @@ function whyView(h){
     const n={};g.m.forEach(y=>byCode[y[0]].t.forEach(t=>n[t]=(n[t]||0)+1));const b=Object.entries(n).filter(([,x])=>x>=Math.max(2,g.m.length/2)).sort((x,y)=>y[1]-x[1]||themes[x[0]].m.length-themes[y[0]].m.length)[0];
     const k='w'+g.t,open=matOpen[k],A1=g.m.filter(y=>y[1]),A0=g.m.filter(y=>!y[1]),row=y=>ln(y[0],y[2]?'전에 이 재료로 '+y[2]+'번 오름':''),hide=Math.max(0,A1.length-5)+Math.max(0,A0.length-5),
       box=(l,c,t,x)=>l.length?'<div class="gp '+c+'"><b>'+t+'</b>'+x+'</div>'+(open?l:l.slice(0,5)).map(row).join(''):'';
-    const hd='<i>'+(i+1)+'</i><strong>'+esc(g.t)+'</strong>';
+    const LV={지속성:' l1',관찰중:'',소멸성:' l0'},hd='<i>'+(i+1)+'</i><strong>'+esc(g.t)+'</strong>'+(g.lv in LV?'<em class="lv'+LV[g.lv]+'">'+g.lv+'</em>':'');
     return '<section class="hot">'+(b?'<a class="t" href="'+link(themes[b[0]].name)+'">'+hd+'</a>':'<div class="t">'+hd+'</div>')+
-      '<div class="why rd"><div class="k"><b>오른 이유</b><i>'+(g.n?'최근 30일 중 '+g.n+'일 나온 재료':'최근 30일에 없던 재료')+'</i>'+(g.e?'<i class="ev">남은 일정 · '+esc(g.e)+'</i>':'')+'</div><p class="rs" style="color:var(--ink);display:block">'+esc(g.w)+'</p>'+
+      '<div class="why rd">'+(g.lv?'':'<div class="k"><b>오른 이유</b><i>'+(g.n?'최근 30일 중 '+g.n+'일 나온 재료':'최근 30일에 없던 재료')+'</i>'+(g.e?'<i class="ev">남은 일정 · '+esc(g.e)+'</i>':'')+'</div>')+'<p class="rs" style="color:var(--ink);display:block">'+esc(g.w)+'</p>'+(g.lw?'<span class="ws">'+esc(g.lw)+'</span>':'')+
       g.a.filter(x=>url(x.l)).map((x,j)=>A(x.l,j?'m':'',esc(x.t)+' <small>'+dd(x)+'</small>')).join('')+'</div>'+
       box(A1,'g1','핵심','기사에 이유가 나온 종목')+box(A0,'g2','따라 오름','기사는 없지만 이 재료와 관계있는 종목')+
       (hide?'<button class="mx" data-mx="'+esc(k)+'">'+(open?'접기':'종목 '+hide+'개 더 보기')+'</button>':'')+'</section>'};
@@ -785,7 +786,7 @@ function whyView(h){
     (solo.length?'<section class="hot"><div class="t"><strong>혼자 오른 종목</strong><small>자기 이유로 오른 종목</small></div>'+cut(solo,'w_solo',x=>ln(x[0],x[1],true))+'</section>':'')+
     (late.length?'<section class="hot"><div class="t"><strong>새로 오른 종목</strong><small>판단한 뒤에 오름</small></div>'+cut(late,'w_late',s=>ln(s.code,''))+'</section>':'')+
     (none.length?'<section class="hot"><div class="t"><strong>이유 확인 안 됨</strong></div><div class="why" style="color:var(--sub);font-size:14px">많이 올랐지만 이유를 설명하는 기사를 찾지 못한 종목입니다.</div>'+cut(none,'w_none',c=>ln(c,''))+'</section>':'')+
-    '<p class="note">오른 이유는 클로드가 기사를 읽고 정리한 것이라 틀릴 수 있습니다. 중요한 종목은 기사를 직접 확인해주세요. 전에 오른 횟수는 10월 26일부터 쌓은 기록입니다.'+(wyWon?' 이번 달 클로드 비용은 약 '+wyWon.toLocaleString()+'원입니다.':'')+'</p>'}
+    '<p class="note">오른 이유는 클로드가 기사를 읽고 정리한 것이라 틀릴 수 있습니다. 중요한 종목은 기사를 직접 확인해주세요. 전에 오른 횟수는 10월 26일부터 쌓은 기록입니다. 지속성은 재료가 또 나올 가능성이 높다는 뜻이고, 다음 날 주가가 오른다는 뜻은 아닙니다.'+(wyWon?' 이번 달 클로드 비용은 약 '+wyWon.toLocaleString()+'원입니다.':'')+'</p>'}
 
 // ── 화면 ──
 const here=()=>location.hash.replace(/^#\/?/,'').split('/').map(x=>{try{return decodeURIComponent(x)}catch(e){return x}}).reduce((a,x,i)=>{i<2?a.push(x):a[1]+='/'+x;return a},[]);
