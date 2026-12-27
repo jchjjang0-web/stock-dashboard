@@ -764,7 +764,8 @@ function whyView(h){
   const ln=(c,sm,w2)=>{const s=byCode[c],p=s&&q(s);return p?'<button class="ln'+(w2?' w2':'')+'" data-news="'+c+'"><span>'+esc(s.name)+(sm?'<small>'+esc(sm)+'</small>':'')+'</span><span class="'+cls(p[1])+'">'+pct(p[1])+'</span><span class="v">'+won(p[2])+'</span></button>':''};
   const rt=c=>{const p=Q[c];return p?p[1]:-99},okc=c=>byCode[c]&&Q[c],dd=x=>kday(x.d)===kday(Date.now())?'오늘':day_(x.d);
   const G=WY.g.map(g=>({...g,m:g.m.filter(y=>okc(y[0])).sort((a,b)=>rt(b[0])-rt(a[0]))})).filter(g=>g.m.length);
-  G.forEach(g=>g.v=g.m.map(y=>pw(byCode[y[0]])).sort((a,b)=>b-a).slice(0,5).reduce((a,b)=>a+b,0));G.sort((a,b)=>b.v-a.v);
+  // 순서: 3종목 이상 묶음이 먼저, 그 안에서는 힘(상승률 × 거래대금)이 큰 것부터. 상장 첫날 종목(30% 넘게 오름)은 힘에 넣지 않음
+  G.forEach(g=>g.v=g.m.filter(y=>rt(y[0])<=30.5).map(y=>pw(byCode[y[0]])).sort((a,b)=>b-a).slice(0,5).reduce((a,b)=>a+b,0));G.sort((a,b)=>(b.m.length>2)-(a.m.length>2)||b.v-a.v);
   const url=u=>/^https?:\/\//.test(u);
   const card=(g,i)=>{
     // 제목을 누르면 이 묶음과 가장 잘 맞는 테마로 감 (절반 이상이 같은 테마에 있을 때)
