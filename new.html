@@ -144,6 +144,8 @@ button.chip.on{border-color:var(--acc);color:var(--acc);font-weight:600}
 .bk{display:inline-block;font-size:14px;font-weight:600;color:var(--acc);padding:14px 10px 4px 2px}.srt{display:flex;gap:6px;padding:0 16px 12px}.srt .chip{min-height:34px}
 .bg{display:inline-block;font-style:normal;font-size:12px;font-weight:600;line-height:1.4;border-radius:5px;padding:2px 7px;white-space:nowrap;background:var(--pick);color:var(--sub)}.bg.b0{background:#fdecee;color:#c22835}.bg.b1{background:#efebfb;color:#5b41b3}.bg.bw{background:#fff1e8;color:#c2410c}
 .ln .inm{display:flex;align-items:center;flex-wrap:wrap;gap:3px 7px}.lgd{font-size:13px;color:var(--sub);margin:12px 4px 0;display:grid;gap:6px}
+.t3h{font-size:13px;color:var(--sub);padding:8px 2px 0}.t3{background:var(--card);border-radius:12px;padding:14px 14px 12px;margin-top:10px}.t3 div{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0 2px 10px}.t3 strong{font-size:17px}.t3 div span{font-size:13px;color:var(--sub);white-space:nowrap}.t3 div b{font-weight:700}.t3 p{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.t3 button{background:var(--panel);border-radius:9px;padding:10px 6px;min-height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center}.t3 button span{font-size:14px;font-weight:600;letter-spacing:-.5px;line-height:1.3}.t3 button b{font-size:14.5px;font-weight:600;font-variant-numeric:tabular-nums;margin-top:2px}
+@media(min-width:700px){.t3g{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}}
 /* 신규상장 달력 */
 .cal{background:var(--card);border-radius:12px;padding:14px 16px 8px;margin-top:10px}.cal .m{display:flex;justify-content:space-between;align-items:center;font-size:17px;font-weight:700;margin-bottom:6px}.cal .m button{width:44px;height:44px;font-size:22px;color:var(--sub)}
 .cal .g{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));text-align:center}.cal .wd{font-size:13px;color:var(--sub);padding-bottom:6px}
@@ -186,7 +188,7 @@ dialog::backdrop{background:rgba(20,25,35,.45)}
 </div><div class="bar"><i id="pg"></i></div></header>
 <main class="wrap"><div class="stamp" id="st" role="status"></div><div id="er"></div><div id="v"></div></main>
 <nav aria-label="메뉴"><div>
-  <a href="#/" data-k="">오늘</a><a href="#/compare" data-k="compare">비교</a><a href="#/themes" data-k="themes">테마</a><a href="#/close" data-k="close">종가베팅</a><a href="#/after" data-k="after">시간외</a><a href="#/fav" data-k="fav">관심</a>
+  <a href="#/" data-k="">오늘</a><a href="#/compare" data-k="compare">비교</a><a href="#/themes" data-k="themes">테마</a><a href="#/close" data-k="close">종가베팅</a><a href="#/top3" data-k="top3">3대장</a><a href="#/fav" data-k="fav">관심</a>
 </div></nav>
 <dialog id="dg"></dialog>
 <script>
@@ -488,7 +490,7 @@ function askNews(k,fast){
   nOn[k]=p;const end=()=>{delete nOn[k]};p.then(end,end);return p}
 function saveNews(k,v){v=nKeep[k]=slim(k,v);store.set('n_news',nKeep);return v}
 // 새로고침 버튼을 누르면 뉴스와 수급도 새로 받도록 저장해 둔 것을 비움
-function freshNews(){SR=null;wyT=0;for(const o of[nCache,NS,FL])for(const k in o)delete o[k];nKeep={};store.set('n_news',nKeep);FU.t=FU.ok=0;saveClose();store.set('n_after','');for(const k in IPO)IPO[k].t=0;store.set('n_ipo',IPO)}
+function freshNews(){SR=null;wyT=0;for(const o of[nCache,NS,FL])for(const k in o)delete o[k];nKeep={};store.set('n_news',nKeep);FU.t=FU.ok=0;saveClose();for(const k in IPO)IPO[k].t=0;store.set('n_ipo',IPO)}
 async function news(query,words){
     const items=await rawNews(query,true);if(!items)return null;
     const seen=new Set();
@@ -816,6 +818,13 @@ function whyView(h){
     (none.length?'<section class="hot"><div class="t"><strong>이유 확인 안 됨</strong></div><div class="why" style="color:var(--sub);font-size:14px">많이 올랐지만 이유를 설명하는 기사를 찾지 못한 종목입니다.</div>'+cut(none,'w_none',c=>ln(c,''))+'</section>':'')+
     '<p class="note">오른 이유는 클로드가 기사를 읽고 정리한 것이라 틀릴 수 있습니다. 중요한 종목은 기사를 직접 확인해주세요. 전에 오른 횟수는 10월 26일부터 쌓은 기록입니다. 지속성은 재료가 또 나올 가능성이 높다는 뜻이고, 다음 날 주가가 오른다는 뜻은 아닙니다.'+(wyWon?' 이번 달 클로드 비용은 약 '+wyWon.toLocaleString()+'원입니다.':'')+'</p>'}
 
+// ── 3대장: 예전부터 그 섹터를 대표하는 종목 3개 (공식 명단이 아니라 골라 둔 것). [섹터, [종목코드 3개]] ──
+const TOP3=[["반도체",["005930","000660","042700"]],["로봇",["277810","108490","454910"]],["AI · 플랫폼",["035420","018260","035720"]],["보안",["053800","263860","042510"]],["양자암호",["356680","046970","115500"]],["의료AI",["328130","338220","322510"]],["방산",["012450","079550","064350"]],["우주",["272210","047810","099320"]],["조선",["329180","042660","010140"]],["자동차",["005380","000270","012330"]],["건설",["000720","047040","006360"]],["해운",["011200","028670","003280"]],["원전",["034020","052690","051600"]],["전력기기",["010120","298040","267260"]],["2차전지",["373220","006400","247540"]],["태양광 · 풍력",["009830","010060","112610"]],["유가 · 중동 전쟁",["024060","004090","000440"]],["희토류",["081150","000910","047400"]],["바이오 대형주",["207940","068270","196170"]],["비만약",["128940","087010","347850"]],["화장품",["090430","192820","051900"]],["엔터",["352820","041510","035900"]],["게임",["259960","036570","251270"]],["증권",["006800","071050","039490"]]];
+function top3View(){
+  const L=TOP3.map(([n,c])=>{const m=c.map(x=>byCode[x]).filter(s=>s&&q(s)).sort(byRate);return{n,m,u:m.filter(s=>q(s)[1]>0).length,v:m.reduce((a,s)=>a+q(s)[1],0)/(m.length||1)}}).filter(o=>o.m.length).sort((a,b)=>b.v-a.v);
+  if(!L.length)return wait();
+  return '<p class="t3h">대표 종목 3개가 많이 오른 섹터부터 나옵니다. 종목을 누르면 분석과 뉴스가 열립니다.</p><div class="t3g">'+L.map(o=>'<section class="t3"><div><strong>'+esc(o.n)+'</strong><span>'+o.m.length+'개 중 <b class="'+(o.u?'up':'flat')+'">'+o.u+'개</b> 오름</span></div><p>'+o.m.map(s=>'<button data-news="'+s.code+'"><span>'+esc(s.name)+'</span><b class="'+cls(q(s)[1])+'">'+pct(q(s)[1])+'</b></button>').join('')+'</p></section>').join('')+'</div><p class="note">공식 명단이 아니라 널리 알려진 대표 종목을 골라 둔 것입니다. 사라는 뜻은 아닙니다.</p>'}
+
 // ── 화면 ──
 const here=()=>location.hash.replace(/^#\/?/,'').split('/').map(x=>{try{return decodeURIComponent(x)}catch(e){return x}}).reduce((a,x,i)=>{i<2?a.push(x):a[1]+='/'+x;return a},[]);
 const opt=(list,sel)=>list.map(n=>'<option'+(n===sel?' selected':'')+'>'+esc(n)+'</option>').join('');
@@ -893,7 +902,7 @@ const V={
       out('오늘 12% 넘게 올라 뺀 종목',hots)+out('외국인·기관이 더 많이 판 종목',sold)+out('재료를 찾지 못해 뺀 종목',dead)+out('거래소 경고로 뺀 종목',warned,y=>nm(y)+' ('+y.n.w.join(', ')+')')+
       '<p class="note">볼 종목을 줄인 것이지 사라는 뜻은 아닙니다.'+(WT.date?' 자료는 '+ +WT.date.slice(5,7)+'월 '+ +WT.date.slice(8)+'일까지입니다.':'')+'</p>'+end;
   },
-  after(){return '<div class="panel"><h2 style="margin-top:4px">시간외 상승 TOP20</h2><div id="af"><div class="empty">시간외 시세를 받는 중입니다.</div></div><p class="note">오늘 정규장 종가보다 얼마나 올랐는지 보여줍니다. NXT는 저녁 8시까지, 시간외 단일가는 오후 4~6시에 거래됩니다.</p></div>'},
+  top3(){return top3View()},
   fav(){
     prune();if(cur!=='all'&&!tab()){cur='all';store.set('n_tab',cur)}
     const T=(id,n,c)=>'<button data-tab="'+id+'" class="'+(c||'')+(mode!=='new'&&cur===id?' on':'')+'" aria-pressed="'+(mode!=='new'&&cur===id)+'">'+esc(n)+'</button>';
@@ -925,7 +934,6 @@ function route(keep){
   if(!keep&&key!==last)scrollTo(0,0);last=key;status();
   if(k==='theme'&&themes[tId[a]])themeNews(themes[tId[a]],me);
   if(!k)homeNews(me);
-  if(k==='after')after(me);
 }
 async function themeNews(t,me){
   const ris=t.m.filter(s=>q(s)&&q(s)[1]>=3&&q(s)[2]>=10).sort((a,b)=>q(b)[1]*Math.sqrt(q(b)[2])-q(a)[1]*Math.sqrt(q(a)[2])).slice(0,3);
@@ -990,16 +998,6 @@ async function homeNews(me){
   const h=strong();if(!h||seg!=='theme'||whyOk(h))return;
   await Promise.all(h.list.map(async(b,i)=>{const r=await reason(b.t,b.top);if(me!==seq)return;
     const e=document.querySelector('[data-hn="'+i+'"]');if(e)e.outerHTML=whyBox(r)}));
-}
-async function after(me){
-  let o=store.get('n_after','');
-  if(!o)try{const d=await json('/api/stock?action=after&token='+encodeURIComponent(await getTok().catch(()=>'')));
-    o=(d.items||[]).map(x=>{const s=byCode[x.code]||{code:x.code,name:x.name||x.code,t:[]};
-      const f=(n,v)=>v?n+' <b class="'+cls(v.rate)+'">'+pct(v.rate)+'</b> ('+v.price.toLocaleString()+'원)':'';
-      return stk(s,'<div class="tests"><span>'+[f('NXT',x.nxt),f('시간외 단일가',x.ovtm)].filter(Boolean).join(' · ')+'</span></div>')}).join('')||'<div class="empty">아직 시간외에서 오른 종목이 없습니다. 장이 끝난 뒤에 확인해주세요.</div>';
-    if((d.items||[]).length)store.set('n_after',o)}
-  catch(e){o='<div class="empty">시간외 시세를 받지 못했습니다. 잠시 후 다시 열어주세요.</div>'}
-  if(me===seq&&$('#af'))$('#af').innerHTML=o;
 }
 
 // ── 누르기 ──
