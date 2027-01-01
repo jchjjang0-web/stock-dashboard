@@ -121,7 +121,7 @@ button.chip.on{border-color:var(--acc);color:var(--acc);font-weight:600}
 @media(max-width:560px){.cp.my .h{display:block;position:relative;padding-right:40px}.cp.my .ed{position:absolute;right:0;top:-4px}.cp.one .h{display:flex;padding-right:0}.cp.one .ed{position:static}.cp.one .w{grid-template-columns:minmax(0,1fr) 66px 76px;font-size:15px}.cp.one .w i{display:block}}
 /* 종가베팅 */
 .k4{background:var(--card);border-radius:12px;padding:16px 18px;margin-top:9px}.k4 .t{padding:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;width:100%;text-align:left;font-size:17px}.k4 .t b{font-weight:700}.k4 .t i{font-style:normal;font-weight:600;font-variant-numeric:tabular-nums}.k4 .t em{font-style:normal;margin-left:auto;color:var(--sub);font-size:14px;font-variant-numeric:tabular-nums}
-.k4 dl{display:grid;grid-template-columns:62px minmax(0,1fr);gap:9px 8px;margin:13px 0 0;font-size:14.5px;line-height:1.45;font-variant-numeric:tabular-nums}.k4 dt{color:var(--sub)}.k4 dd{margin:0}.k4 dd a{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.k4 .ca{color:#b45309;font-weight:600}.k4 [hidden]{display:none}
+.k4 dl{display:grid;grid-template-columns:62px minmax(0,1fr);gap:9px 8px;margin:13px 0 0;font-size:14.5px;line-height:1.45;font-variant-numeric:tabular-nums}.k4 dt{color:var(--sub)}.k4 dd{margin:0}.k4 dd a{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.k4 .ca{color:#b45309;font-weight:600}.k4 [hidden]{display:none}.k4 dl.big{font-size:16px;font-weight:600;padding-bottom:13px;border-bottom:1px solid var(--line)}.k4 .big dt{font-weight:400;font-size:14.5px;padding-top:1px}.k4 .mt a{white-space:normal}.k4 .mt small{display:block;font-size:13.5px;font-weight:400;color:var(--sub);margin-top:3px}.panel h2 .lv{font-style:normal;font-size:13.5px;font-weight:700;border-radius:7px;padding:4px 10px;margin-right:8px;background:#fff1dc;color:#95590a}.panel h2 .l1{background:#e3f4ea;color:#17703c}
 .mkt{background:var(--card);border-radius:12px;padding:17px 18px}.mkt strong{display:block;font-size:20px}.mkt .g{color:#167a4a}.mkt .r{color:#b45309}.mkt p{color:var(--sub);font-size:14px;margin-top:3px}.mkt dl{display:flex;gap:10px;margin:14px 0 0;padding-top:13px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}.mkt dl div{flex:1;min-width:0}.mkt dt{font-size:13px;color:var(--sub)}.mkt dd{margin:0;font-size:16.5px;font-weight:700}
 .dn{padding:4px 0;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 .mo{display:block;width:100%;padding:13px;margin-top:9px;font-size:14.5px;font-weight:600;color:var(--acc)}
@@ -366,25 +366,25 @@ function picks(h){const vr=new Map(h.all.filter(s=>q(s)[1]>0).sort(byVal).map((s
     const prev=same?w[4].slice(0,-1):w[4].slice(1),y=p[0]/prev[prev.length-1];if(y<.65||y>1.35)continue;   // 액면분할 등으로 가격이 끊긴 날
     const a=[...prev,p[0]],m20=avg(a,20),m60=avg(a,60),cap=p[0]*w[3]/1e8;
     if(!(p[0]>m20&&m20>m60&&p[0]>=w[2]&&cap>=2000&&p[2]>=100&&p[1]<29.5))continue;
-    const i=h.list.findIndex(b=>s.t.includes(b.t.i)),v=vr.get(s)||0;if(!((i>=0&&i<5)||(v&&v<=5)))continue;
+    const i=h.list.findIndex(b=>s.t.includes(b.t.i)),v=vr.get(s)||0;
     const r5=(p[0]/a[a.length-6]-1)*100,ca=[];
     if(r5>=30)ca.push('5일 동안 +'+r5.toFixed(0)+'%');if((same&&w[0]===WT.date)||(p[1]>=5&&p[2]>=w[1]))ca.push('오늘이 기준봉');if(p[0]/m20>=1.3)ca.push('20일선에서 많이 멀다');const ad=alarm(a,p[0],cap);if(ad)ca.push(ad);
-    out.push({s,p,cap,gd:w[0],ga:w[1],ma:(p[0]/m20-1)*100,i:i<0?99:i,b:h.list[i],v,ca})}
+    out.push({s,p,cap,gd:w[0],ga:w[1],ma:(p[0]/m20-1)*100,i:i<0?99:i,b:h.list[i],v,ca,bar:true})}
   return out.sort((a,b)=>a.i-b.i||b.p[2]-a.p[2])}
 // 투자경고 예고: 5일 전보다 60% 이상이나 15일 전보다 100% 이상 오르고, 15일 중 가장 높은 종가일 때. 시총 100위 안은 제외
 function alarm(a,p,cap){if(WT.c100&&cap>=WT.c100)return '';
   const L=a.length,w=(n,b)=>Math.max(Math.min(a[n-5]*1.6,a[n-15]*2),...b);
   if(p>=w(L-1,a.slice(-15)))return '투자경고 예고가 나올 수 있음';
   const t=w(L,a.slice(-14));return t<=p*1.2?'내일 '+(Math.ceil(t/(t<5e4?10:100))*(t<5e4?10:100)).toLocaleString()+'원이 되면 투자경고 예고':''}
-// 신고가 재도전: 최고가를 찍고 1~2일 쉰 뒤 오늘 다시 오르며 최고가 8% 안까지 온 종목. 테마와 재료로는 빼지 않음
-function retry(h){const same=sameDay(),out=[];
+// 신고가 재도전: 최고가를 찍고 1~2일 쉰 뒤 오늘 다시 오르며 최고가 8% 안까지 온 종목. 시황과 재료는 아래 pool·matOf 에서 거름
+function retry(h){const same=sameDay(),out=[],vr=new Map(h.all.filter(s=>q(s)[1]>0).sort(byVal).map((s,i)=>[s,i+1]));
   for(const [c,[n,cl,hi,top]] of Object.entries(WT.h||{})){const s=byCode[c],p=s&&q(s);if(!p)continue;
     const pc=same?cl.slice(0,-1):cl.slice(1),H=same?hi.slice(0,-1):hi,D=same?WT.dt.slice(0,-1):WT.dt,y=pc[pc.length-1],mx=Math.max(top,...H),k=H.lastIndexOf(mx),rest=H.length-1-k;
     if(k<0||rest<1||rest>2||p[0]/y<.65||p[0]/y>1.35)continue;
     const a=[...pc,p[0]],m20=a.slice(-20).reduce((x,z)=>x+z,0)/Math.min(20,a.length),cap=p[0]*n/1e8;
     if(!(p[1]>0&&p[1]<29.5&&p[3]<mx&&y<pc[pc.length-1-rest]&&p[0]>=mx*.92&&p[0]>m20&&cap>=2000&&p[2]>=100))continue;
     const i=h.list.findIndex(b=>s.t.includes(b.t.i)),ca=[],ad=alarm(a,p[0],cap);if(ad)ca.push(ad);
-    out.push({s,p,cap,pk:mx,pd:D[k],rest,i:i<0?99:i,b:h.list[i],v:0,ca,re:true})}
+    out.push({s,p,cap,pk:mx,pd:D[k],rest,i:i<0?99:i,b:h.list[i],v:vr.get(s)||0,ca,re:true})}
   return out.sort((a,b)=>a.i-b.i||b.p[2]-a.p[2])}
 // 재료: 최근 4일 안에 오른 이유를 말하는 기사가 있어야 살아 있는 것으로 봄. {a:이유 기사, bad:나쁜 기사, no:기사를 못 받음}
 const NS={},BAD=/유상증자|횡령|배임|거래정지|상장폐지|하한가|급락|블록딜|실적 쇼크|어닝쇼크|적자 ?전환|계약 ?해지|임상 ?(실패|중단)|주가조작|압수수색/;
@@ -397,13 +397,32 @@ async function checkNews(list){if(nsRun)return;nsRun=true;const job=list.filter(
     NS[s.code]={t:Date.now(),w,fl:r,no:!n,a:n&&n.find(y=>rank(y)===2&&!BAD.test(y.title)),bad:n&&n.find(y=>fresh(y)&&BAD.test(y.title))}}}));
   nsRun=false;saveClose();if(here()[0]==='close')route(true)}
 const sw=v=>(v>0?'+':v<0?'-':'')+won(Math.abs(v));
-const pkCard=x=>'<div class="k4" data-pk="'+x.s.code+'"><button class="t" data-news="'+x.s.code+'"><b>'+esc(x.s.name)+'</b><i class="'+cls(x.p[1])+'">'+(x.p[1]>0?'+':'')+x.p[1].toFixed(1)+'%</i><em>'+x.p[0].toLocaleString()+'원 · 시총 '+won(x.cap)+'</em></button><dl>'+
-  '<dt>시황</dt><dd>'+([x.b?esc(x.b.t.name)+' '+(x.i+1)+'위 · '+x.b.n+'개 같이 상승':'',!x.b&&x.v?'거래대금 '+x.v+'위':''].filter(Boolean).join(' · ')||'강한 테마 10위 밖')+'</dd>'+
-  '<dt>재료</dt><dd>'+(x.n.a?A(x.n.a.link,'',esc(x.n.a.title)):x.n.no?'기사를 받지 못했습니다':'최근 4일 안에 이유 기사 없음')+'</dd>'+
-  (x.ca.length?'<dt>조심</dt><dd class="ca">'+esc(x.ca.join(' · '))+'</dd>':'')+
-  (x.re?'<dt>신고가</dt><dd>'+ +x.pd.slice(5,7)+'월 '+ +x.pd.slice(8)+'일 '+x.pk.toLocaleString()+'원<br>'+x.rest+'일 쉬고 반등 · 돌파까지 '+((x.pk/x.p[0]-1)*100).toFixed(1)+'%</dd>':'')+
-  '<dt>수급</dt><dd class="fl">찾는 중</dd>'+
-  (x.re?'':'<dt>차트</dt><dd>20일선 +'+x.ma.toFixed(0)+'%<span class="hi"></span></dd><dt>기준봉</dt><dd>'+ +x.gd.slice(5,7)+'월 '+ +x.gd.slice(8)+'일 · '+won(x.ga)+'</dd>')+'</dl></div>';
+// ── 종가베팅 순서: 시황 → 재료 → 차트·수급 ──
+// 시황: 강한 재료 5위(클로드 판단, 3종목 이상), 강한 테마 5위, 오른 종목 중 거래대금 5위 가운데 하나에는 들어야 함
+function pool(h){const by=new Map(),G=whyOk(h)?whyGroups().filter(g=>g.m.length>2):[];
+  for(const x of [...retry(h),...picks(h)]){const o=by.get(x.s);if(o)Object.assign(o,{bar:x.bar,gd:x.gd,ga:x.ga,ma:x.ma,ca:[...new Set([...o.ca,...x.ca])]});else by.set(x.s,x)}
+  const all=[...by.values()];
+  all.forEach(x=>{const k=G.findIndex(g=>g.m.some(y=>y[0]===x.s.code));x.g=k<0?null:G[k];x.gi=k<0?99:k;x.rk=Math.min(x.gi,x.i,x.v?x.v-1:99)});
+  return all}
+// 재료: {lv:지속성·관찰중·소멸성, w:이유, lw:그렇게 본 까닭, a:기사}. 이유를 모르면 null
+// 클로드가 '강한 테마'에서 판단한 것을 먼저 쓰고, 판단 목록에 없는 종목은 최근 4일 기사와 재료 기록으로 봄
+const MWORD={BIO:'바이오|신약|임상|제약',바이오:'신약|임상|제약',보안:'해킹|정보보호',로봇:'휴머노이드',이차전지:'2차전지|배터리',우주:'스페이스X|위성|발사체'};
+function oft(c,n){if(!MAT||!MAT.m||!MAT.m[c])return null;const day=tday(stamp),D=MAT.days.filter(d=>d<day).slice(-10),sp=l=>String(l).split(/\/| · /).map(x=>x.trim()).filter(x=>x&&!/개별|^실적$/.test(x)),tx=n.title+' '+(n.desc||'');
+  const mine=[...new Set(MAT.m[c].filter(e=>D.includes(e[0])).flatMap(e=>sp(e[1])))].filter(l=>tx.includes(l)||(MWORD[l]&&new RegExp(MWORD[l]).test(tx)));let best=null;
+  for(const l of mine){const k=D.filter(d=>Object.values(MAT.m).filter(v=>v.some(e=>e[0]===d&&sp(e[1]).includes(l))).length>=3).length;if(k>=3&&(!best||k>best[1]))best=[l,k]}return best}
+function matOf(x,h){const c=x.s.code,n=x.n;
+  if(whyOk(h)){const g=WY.g.find(g=>g.m.some(y=>y[0]===c));
+    if(g)return {lv:g.lv||'관찰중',w:g.w,lw:(g.m.find(y=>y[0]===c)[1]?'':'이 종목 기사는 없고 같은 재료로 따라 오름. ')+(g.lw||''),a:g.a[0]};
+    const o=WY.solo.find(y=>y[0]===c);if(o)return {lv:'관찰중',w:o[1],lw:'혼자 오른 이유라 이어질지 지켜봐야 함',a:o[2]};
+    if(WY.none.includes(c))return null}
+  if(n.a){const b=oft(c,n.a);return {lv:b?'지속성':'관찰중',w:n.a.title,lw:b?b[0]+' · 최근 10거래일 중 '+b[1]+'일 나온 재료':'자주 나온 재료인지 기록으로 확인되지 않음',a:{l:n.a.link}}}
+  return n.no?{lv:'관찰중',w:'기사를 받지 못했습니다',lw:'재료를 직접 확인해주세요'}:null}
+const pkCard=x=>{const m=x.mt,L=(a,b)=>/^https?:\/\//.test(a||'')?A(a,'',b):b,
+  sh=[x.g?esc(x.g.t)+' '+(x.gi+1)+'위 · '+x.g.m.length+'개 같이 상승':x.b?esc(x.b.t.name)+' '+(x.i+1)+'위 · '+x.b.n+'개 같이 상승':'',x.v&&x.v<=20?'거래대금 '+x.v+'위':''].filter(Boolean).join('<br>');
+  return '<div class="k4" data-pk="'+x.s.code+'"><button class="t" data-news="'+x.s.code+'"><b>'+esc(x.s.name)+'</b><i class="'+cls(x.p[1])+'">'+(x.p[1]>0?'+':'')+x.p[1].toFixed(1)+'%</i><em>'+x.p[0].toLocaleString()+'원 · 시총 '+won(x.cap)+'</em></button>'+
+  '<dl class="big"><dt>시황</dt><dd>'+sh+'</dd><dt>재료</dt><dd class="mt">'+L(m.a&&m.a.l,esc(m.w))+(m.lw?'<small>'+esc(m.lw)+'</small>':'')+'</dd></dl><dl>'+
+  '<dt>차트</dt><dd>'+[x.re?'신고가 재도전 · 최고가까지 '+((x.pk/x.p[0]-1)*100).toFixed(1)+'%':'',x.bar?'기준봉 '+ +x.gd.slice(5,7)+'/'+ +x.gd.slice(8)+' · '+won(x.ga)+' · 20일선 +'+x.ma.toFixed(0)+'%':''].filter(Boolean).join('<br>')+'</dd>'+
+  '<dt>수급</dt><dd class="fl">찾는 중</dd>'+(x.ca.length?'<dt>조심</dt><dd class="ca">'+esc(x.ca.join(' · '))+'</dd>':'')+'</dl></div>'};
 // 수급·최고가는 화면에 나온 종목만 나중에 채움
 const FL={};
 async function getFlow(c){if(FL[c])return FL[c];
@@ -705,7 +724,7 @@ function ipoView(){
 let MAT=store.get('n_mat',null),matJob=false,matOpen={};
 async function loadMat(){if(matJob)return;matJob=true;
   try{let r=await fetch('https://raw.githubusercontent.com/jchjjang0-web/stock-dashboard/main/material.json?t='+Math.floor(Date.now()/6e4),{cache:'no-cache'}).catch(()=>null);if(!r||!r.ok)r=await fetch('material.json',{cache:'no-cache'});if(!r.ok)throw 0;const tx=await r.text(),x=JSON.parse(tx);delete x.log;if(MAT&&MAT.n===tx.length)return;x.n=tx.length;MAT=x;store.set('n_mat',x)}catch(e){if(MAT)return;MAT={days:[],m:{}}}
-  if((!here()[0]&&seg==='iss')||here()[0]==='issue')route('auto')}
+  if((!here()[0]&&seg==='iss')||here()[0]==='issue'||here()[0]==='close')route('auto')}
 const day_=d=>day(d).slice(5);
 
 // ── 수급: 강한 테마에 든 종목만, 외국인과 기관이 얼마나 샀는지 ──
@@ -769,7 +788,7 @@ const whySig=l=>l.slice(0,12).map(s=>s.code+q(s)[0]).sort().join('').slice(0,200
 const whyOk=h=>!!(WY&&WY.g&&(WY.day===tday(stamp)||WY.sig===whySig(whyList(h))));
 const hm=t=>new Date(t).toLocaleTimeString('ko-KR',{timeZone:'Asia/Seoul',hour:'numeric',minute:'2-digit'});
 const whyBar=()=>'<div class="wm" role="status"><span>'+(wyOn?'클로드가 오늘 기사를 읽고 있습니다. 1분쯤 걸립니다.':wyMsg?esc(wyMsg):WY&&WY.day===tday(stamp)?hm(WY.at)+'에 클로드가 판단한 내용입니다.':'')+'</span>'+(wyOn?'':'<button data-wy>다시 판단하기</button>')+'</div>';
-function whyDraw(){if(!here()[0]&&(seg==='theme'||seg==='flow'))route('auto')}
+function whyDraw(){if(here()[0]==='close'||(!here()[0]&&(seg==='theme'||seg==='flow')))route('auto')}
 async function loadWhy(force){
   const h=strong();if(!h||wyOn||loading||(!force&&Date.now()-wyT<3*6e4))return;wyT=Date.now();
   const take=d=>{if(d.won!=null)wyWon=d.won;if(!d.r)return false;const n=!WY||WY.at!==d.r.at;WY=d.r;store.set('n_why',WY);return n};
@@ -777,6 +796,7 @@ async function loadWhy(force){
     const o=await json('/api/why');if(!('success' in o)){WNO=true;whyDraw();return}if(o.nokey){wyMsg='클로드 열쇠가 아직 없어, 낱말로 찾은 이유를 보여줍니다.';if(force||!wyKey)whyDraw();wyKey=1;return}
     if(!o.success)throw new Error(o.error);WNO=false;
     const l=whyList(h),day=tday(stamp),end=Date.parse(day+'T15:30:00+09:00'),final=stamp>=end,nw=take(o),sig=whySig(l);if(!force)wyMsg='';
+    if(WY&&WY.day>day){wyMsg='이 기기의 시세는 '+ +day.slice(5,7)+'월 '+ +day.slice(8)+'일 것입니다. 위의 시세 새로고침을 눌러주세요.';whyDraw();return}
     let wait=o.busy;
     // 시세가 오래된 것이면 새로 판단하지 않음 (장중에는 30분 안, 장이 끝난 뒤에는 마감 시세)
     const ok=l.length>=3&&(final||Date.now()-stamp<30*6e4),old=!WY||(WY.day!==day?WY.sig!==sig:!WY.final&&(final||Date.now()-WY.at>=60*6e4));
@@ -888,19 +908,22 @@ const V={
     const end='<h2>사기 전에 정할 것</h2>'+[['k0','재료 일정','내일 실적이나 결과 발표가 있으면 사지 않기'],['k2','손절 가격','얼마가 되면 팔지 정하기'],['k4','되찾으려는 매매','오늘 잃은 돈 때문에 사는 것은 아닌지']].map(([k,a,b])=>'<label class="ck"><input type="checkbox" data-ck="'+k+'"'+(ck[k]?' checked':'')+'><span>'+a+'<small>'+b+'</small></span></label>').join('')+'</div>';
     if(!WT.s)return '<div class="panel">'+mk+'<h2>지켜볼 종목</h2><div class="empty">지켜볼 종목 자료(watch.json)를 받지 못했습니다.</div>'+end;
     if(bad&&!openPk)return '<div class="panel">'+mk+'<h2>지켜볼 종목</h2><button class="mo" data-open>그래도 종목 보기</button>'+end;
-    const hot12=y=>y.p[1]>=12,A0=retry(h),B0=picks(h).filter(y=>!A0.some(z=>z.s===y.s)),hots=[...A0,...B0].filter(hot12),all=[...A0,...B0].filter(y=>!hot12(y)),ing=all.some(y=>!known(y.s.code));
-    if(ing)setTimeout(()=>checkNews(all));else all.forEach(y=>{y.n=NS[y.s.code];if(y.n.bad)y.ca.push('나쁜 기사 확인')});
-    const ok=ing?[]:all.filter(y=>!y.n.w.length),warned=ing?[]:all.filter(y=>y.n.w.length);
-    // 신고가 재도전은 최근 3일 외국인·기관 합계가 순매수인 종목만. 증권사 1년 최고가보다 낮으면 신고가가 아니므로 뺌
-    const ra=ok.filter(y=>y.re&&!(y.n.fl&&y.n.fl.hi>y.pk*1.003)),buy=y=>!y.n.fl||y.n.fl.f==null||y.n.fl.f+y.n.fl.o>0;
-    const x=ra.filter(buy),sold=ra.filter(y=>!buy(y)),z=ok.filter(y=>!y.re&&(y.n.a||y.n.no)),dead=ok.filter(y=>!y.re&&!y.n.a&&!y.n.no);
-    const nm=y=>'<button class="dn" data-news="'+y.s.code+'">'+esc(y.s.name)+'</button>',out=(a,l,f)=>l.length?'<p class="note">'+a+': '+l.map(f||nm).join(', ')+'</p>':'';
+    loadMat();setTimeout(()=>loadWhy());
+    const P=pool(h),hots=P.filter(y=>y.rk<5&&y.p[1]>=12),cold=P.filter(y=>y.rk>=5),all=P.filter(y=>y.rk<5&&y.p[1]<12),ing=all.some(y=>!known(y.s.code));
+    if(ing)setTimeout(()=>checkNews(all));
+    else all.forEach(y=>{const n=y.n=NS[y.s.code],f=n.fl;if(n.bad)y.ca.push('나쁜 기사 확인');if(f&&f.f!=null&&f.f+f.o<=0)y.ca.push('3일 동안 외국인·기관이 더 많이 팜');
+      if(y.re&&f&&f.hi>y.pk*1.003)y.re=false;y.mt=matOf(y,h)});   // 증권사 1년 최고가보다 낮으면 신고가가 아님
+    const ok=ing?[]:all.filter(y=>!y.n.w.length&&(y.re||y.bar)),warned=ing?[]:all.filter(y=>y.n.w.length),sr=(a,b)=>a.rk-b.rk||b.p[2]-a.p[2];
+    const on=ok.filter(y=>y.mt&&y.mt.lv==='지속성').sort(sr),see=ok.filter(y=>y.mt&&y.mt.lv==='관찰중').sort(sr),gone=ok.filter(y=>y.mt&&y.mt.lv==='소멸성'),dead=ok.filter(y=>!y.mt);
+    const nm=y=>'<button class="dn" data-news="'+y.s.code+'">'+esc(y.s.name)+'</button>',out=(a,l,f)=>l.length?'<p class="note">'+a+': '+l.slice(0,8).map(f||nm).join(', ')+(l.length>8?' 외 '+(l.length-8)+'개':'')+'</p>':'';
+    const none='<div class="empty">오늘은 없습니다. 억지로 찾지 않아도 됩니다.</div>';
     setTimeout(fillPicks);
-    return '<div class="panel">'+mk+(ing?'<h2>지켜볼 종목</h2><div class="empty">'+all.length+'개 종목의 수급과 재료를 확인하고 있습니다.</div>':
-      '<h2>신고가 재도전 <b>'+x.length+'</b></h2>'+(x.length?x.map(pkCard).join(''):'<div class="empty">오늘은 없습니다.</div>')+
-      '<h2>그 밖에 지켜볼 종목 <b>'+z.length+'</b></h2>'+(z.length?(allPk?z:z.slice(0,5)).map(pkCard).join('')+(z.length>5&&!allPk?'<button class="mo" data-more>'+(z.length-5)+'개 더 보기</button>':''):'<div class="empty">오늘은 없습니다.</div>'))+
-      out('오늘 12% 넘게 올라 뺀 종목',hots)+out('외국인·기관이 더 많이 판 종목',sold)+out('재료를 찾지 못해 뺀 종목',dead)+out('거래소 경고로 뺀 종목',warned,y=>nm(y)+' ('+y.n.w.join(', ')+')')+
-      '<p class="note">볼 종목을 줄인 것이지 사라는 뜻은 아닙니다.'+(WT.date?' 자료는 '+ +WT.date.slice(5,7)+'월 '+ +WT.date.slice(8)+'일까지입니다.':'')+'</p>'+end;
+    return '<div class="panel">'+mk+(ing?'<h2>지켜볼 종목</h2><div class="empty">'+all.length+'개 종목의 재료와 수급을 확인하고 있습니다.</div>':
+      (WNO?'':whyBar())+(whyOk(h)||wyOn?'':'<p class="note">오늘 재료 판단이 아직 없어, 최근 기사와 지난 기록으로만 나눴습니다.</p>')+
+      '<h2><em class="lv l1">지속성</em>재료가 이어지는 종목 <b>'+on.length+'</b></h2>'+(on.map(pkCard).join('')||none)+
+      '<h2><em class="lv">관찰중</em>재료를 더 지켜볼 종목 <b>'+see.length+'</b></h2>'+(see.length?(allPk?see:see.slice(0,5)).map(pkCard).join('')+(see.length>5&&!allPk?'<button class="mo" data-more>'+(see.length-5)+'개 더 보기</button>':''):'<div class="empty">오늘은 없습니다.</div>'))+
+      '<h2>뺀 종목</h2>'+(out('시황 · 시장 관심 5위 밖',cold)+out('재료 · 이미 끝난 소식',gone)+out('재료 · 오른 이유를 못 찾음',dead)+out('오늘 12% 넘게 오름',hots)+out('거래소 경고',warned,y=>nm(y)+' ('+y.n.w.join(', ')+')')||'<p class="note">없습니다.</p>')+
+      '<p class="note">볼 종목을 줄인 것이지 사라는 뜻은 아닙니다. 지속성은 재료가 또 나올 가능성이 높다는 뜻이고, 다음 날 오른다는 뜻은 아닙니다.'+(WT.date?' 자료는 '+ +WT.date.slice(5,7)+'월 '+ +WT.date.slice(8)+'일까지입니다.':'')+'</p>'+end;
   },
   top3(){return top3View()},
   fav(){
